@@ -9,19 +9,19 @@ import {
   type StepResult,
 } from '../../shared/engine';
 import {
+  boardItem,
   fit,
   instance,
   itemObject,
   ownMaterials,
   skinnedInstance,
 } from './assets';
-import { disposeSprite, labelSprite } from './labels';
+import { disposeSprite, flatLabel, labelSprite } from './labels';
 import { ease, Tweens } from './tween';
 import { buzz, sfx } from './audio';
 
-export const SLOT = 0.26;
+export const SLOT = 0.36;
 const GROUND_H = 0.5;
-const BOARD_ITEM_SCALE = 1.55;
 const WATER_Y = -0.16;
 
 const C = {
@@ -84,6 +84,9 @@ export class VillageScene {
   private stackRoot = new THREE.Group();
   private markers: { g: THREE.Group; arrow: THREE.MeshBasicMaterial }[] = [];
   private markersOn = true;
+  private gateBeams = new Map<string, THREE.MeshStandardMaterial>();
+  private riskyGates = new Set<string>();
+  private markerCost: THREE.Sprite[] = [];
   private lastHint: State | null = null;
   private ring = new THREE.Mesh(
     new THREE.RingGeometry(0.34, 0.46, 40),
@@ -184,6 +187,15 @@ export class VillageScene {
       flat.rotation.x = -Math.PI / 2;
       flat.add(disc, a);
       g.add(flat);
+      const cost = labelSprite('-2 steps', 0.2, {
+        bg: '#8A5A2B',
+        fg: '#FFF6E5',
+        font: 56,
+      });
+      cost.position.set(0, 0.32, 0);
+      cost.renderOrder = 12;
+      g.add(cost);
+      this.markerCost.push(cost);
       g.visible = false;
       this.scene.add(g);
       this.markers.push({ g, arrow });
@@ -272,7 +284,7 @@ export class VillageScene {
     const cam = this.camera;
     const dir = new THREE.Vector3(
       0,
-      cam.aspect < 0.85 ? 2.3 : 1.45,
+      cam.aspect < 0.85 ? 1.95 : 1.5,
       1
     ).normalize();
     const target = new THREE.Vector3(0, 0, 0);
@@ -281,8 +293,6 @@ export class VillageScene {
     const up = new THREE.Vector3();
     const p = new THREE.Vector3();
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    let lastY0 = -1;
-    let lastHalfH = 1;
     for (let i = 0; i < 8; i++) {
       cam.position.copy(target).addScaledVector(dir, dist);
       cam.lookAt(target);
@@ -306,12 +316,7 @@ export class VillageScene {
       target.addScaledVector(right, ((x0 + x1) / 2) * halfH * cam.aspect);
       target.addScaledVector(up, ((y0 + y1) / 2) * halfH);
       dist *= ext;
-      lastY0 = y0;
-      lastHalfH = halfH;
     }
-    // portrait boards are width-bound: give the spare room to the sky, not the foreground
-    const slack = lastY0 + 0.95;
-    if (slack > 0.02) target.addScaledVector(up, slack * lastHalfH * 0.9);
     this.camTarget.copy(target);
     cam.position.copy(target).addScaledVector(dir, dist);
     cam.lookAt(target);
@@ -341,7 +346,7 @@ export class VillageScene {
       roughness: 1,
     });
     const tops = [grassTop(false), grassTop(true)];
-    const M = 1;
+    const M = 4;
     for (let y = -M; y < lv.H + M; y++) {
       for (let x = -M; x < lv.W + M; x++) {
         const inside = x >= 0 && y >= 0 && x < lv.W && y < lv.H;
@@ -363,7 +368,9 @@ export class VillageScene {
         if (!inside) mesh.position.y -= 0.06;
         this.board.add(mesh);
         if (river) this.addWater(x, y, lv);
-        if (!inside) tasks.push(this.addMargin(x, y, r));
+        const ring = Math.max(-x, x - lv.W + 1, -y, y - lv.H + 1);
+        if (!inside && (ring === 1 || (y < 0 && ring <= 3)))
+          tasks.push(this.addMargin(x, y, r));
         else tasks.push(this.addTile(x, y, t, lv, r));
       }
     }
@@ -387,6 +394,8 @@ export class VillageScene {
     this.birdObjs.clear();
     this.honkTags.clear();
     this.gateSigns.clear();
+    this.gateBeams.clear();
+    this.riskyGates.clear();
     this.mixers = [];
     this.water = [];
     this.bobbers = [];
@@ -420,9 +429,14 @@ export class VillageScene {
   }
 
   private async addMargin(x: number, y: number, r: () => number) {
+    const lv = this.lv;
     const v = r();
-    const px = this.wx(x) + (r() - 0.5) * 0.3;
-    const pz = this.wz(y) + (r() - 0.5) * 0.3;
+    const jitter = (r() - 0.5) * 0.3;
+    const jitter2 = (r() - 0.5) * 0.3;
+    // keep everything leaning away from the play area
+    const out = (n: number, max: number) => (n < 0 ? -0.2 : n >= max ? 0.2 : 0);
+    const px = this.wx(x) + jitter * 0.5 + out(x, lv?.W ?? 0);
+    const pz = this.wz(y) + jitter2 * 0.5 + out(y, lv?.H ?? 0);
     const name =
       v < 0.28
         ? r() < 0.5
@@ -440,9 +454,9 @@ export class VillageScene {
                   ? 'flower_redA'
                   : '';
     if (!name) return;
-    const front = this.lv && y >= this.lv.H;
-    if (front && name.startsWith('tree')) return;
-    const scale = name.startsWith('tree') ? 0.9 + r() * 0.5 : 1.3 + r() * 0.6;
+    const behind = y < 0;
+    if (!behind && (name.startsWith('tree') || name === 'plant_bush')) return;
+    const scale = name.startsWith('tree') ? 0.9 + r() * 0.5 : 1.1 + r() * 0.4;
     const o = fit(await instance(name), {});
     o.scale.setScalar(scale);
     o.position.set(px, -0.06, pz);
@@ -473,31 +487,38 @@ export class VillageScene {
     if (c !== null) return this.addGate(x, y, px, pz, t, c);
     const it = lv.itemAt.get(`${x},${y}`);
     if (it) {
+      const value = lv.value(it.id);
+      const star = value >= 4;
       const pedestal = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.36, 0.4, 0.05, 24),
-        new THREE.MeshStandardMaterial({ color: 0xe8d3a2, roughness: 1 })
+        new THREE.CylinderGeometry(0.4, 0.44, 0.06, 28),
+        new THREE.MeshStandardMaterial({
+          color: star ? 0xffd66b : 0xf1e2bf,
+          roughness: 0.9,
+        })
       );
-      pedestal.position.set(px, 0.025, pz);
+      pedestal.position.set(0, -0.03, 0);
       pedestal.receiveShadow = true;
-      this.board.add(pedestal);
       const g = new THREE.Group();
-      const obj = await itemObject(it.id, SLOT * 1.15);
+      g.add(pedestal);
+      const obj = await boardItem(it.id);
       obj.userData.mats = ownMaterials(obj);
       g.add(obj);
-      g.position.set(px, 0.05, pz);
-      g.scale.setScalar(BOARD_ITEM_SCALE);
-      g.userData.spin = r() * Math.PI * 2;
-      const coin = labelSprite(String(lv.value(it.id)), 0.3, {
-        bg: '#FFC94A',
+      g.position.set(px, 0.06, pz);
+      g.userData.spin = (r() - 0.5) * 0.6;
+      const top = obj.userData.top;
+      const itemTop = typeof top === 'number' ? top : 0.6;
+      const coin = labelSprite(String(value), star ? 0.36 : 0.28, {
+        bg: star ? '#FFC94A' : '#FFF6E5',
+        border: star ? '#7A4B00' : '#3B2F2A',
         round: true,
         font: 70,
       });
-      coin.position.set(0, SLOT * 1.15 * 1.25 + 0.2, 0);
+      coin.position.set(0, itemTop + 0.2, 0);
       g.add(coin);
       g.userData.coin = coin;
       if (lv.spec.rules.gooseOnTop && it.id !== 'goose') {
         const tag = labelSprite('honk!', 0.2, { bg: '#FFF6E5', font: 56 });
-        tag.position.set(0.25, SLOT * 1.15 * 1.25 + 0.42, 0);
+        tag.position.set(0.25, itemTop + 0.44, 0);
         tag.visible = false;
         g.add(tag);
         this.honkTags.set(it.bit, tag);
@@ -506,18 +527,6 @@ export class VillageScene {
       this.itemObjs.set(it.bit, g);
       this.bobbers.push({ o: g, base: 0.05, phase: r() * 6 });
       return;
-    }
-    if (t === '.' && r() < 0.18) {
-      const o = fit(
-        await instance(r() < 0.5 ? 'flower_purpleA' : 'rock_smallFlatA'),
-        {}
-      );
-      o.position.set(
-        px + (r() < 0.5 ? -0.36 : 0.36),
-        0,
-        pz + (r() < 0.5 ? -0.36 : 0.36)
-      );
-      this.board.add(o);
     }
   }
 
@@ -545,12 +554,6 @@ export class VillageScene {
     house.position.set(px, 0, pz);
     house.rotation.y = Math.floor(r() * 4) * (Math.PI / 2);
     this.board.add(house);
-    if (r() < 0.5) {
-      const b = fit(await instance('plant_bushSmall'), {});
-      b.scale.setScalar(1.4);
-      b.position.set(px + 0.38, 0, pz + 0.42);
-      this.board.add(b);
-    }
   }
 
   private async addHome(
@@ -560,36 +563,63 @@ export class VillageScene {
     pz: number,
     lv: Level
   ) {
+    const mat = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.04, 0.9),
+      new THREE.MeshStandardMaterial({ color: 0xf3d27a, roughness: 1 })
+    );
+    mat.position.set(px, 0.02, pz);
+    mat.receiveShadow = true;
+    this.board.add(mat);
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.3, 0.44, 32),
-      new THREE.MeshStandardMaterial({
-        color: 0xffc94a,
-        roughness: 0.8,
-        side: THREE.DoubleSide,
-      })
+      new THREE.RingGeometry(0.38, 0.45, 4, 1),
+      new THREE.MeshStandardMaterial({ color: 0xd9534f, roughness: 0.8 })
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(px, 0.012, pz);
+    ring.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
+    ring.position.set(px, 0.045, pz);
     this.board.add(ring);
-    const hay = new THREE.Mesh(
-      new THREE.CircleGeometry(0.29, 24),
-      new THREE.MeshStandardMaterial({ color: 0xe8d3a2, roughness: 1 })
+    const word = flatLabel('HOME', 0.24, { bg: '#FFF6E5', font: 64 });
+    word.position.set(px, 0.05, pz + 0.24);
+    this.board.add(word);
+    // a low red gate at the back edge of the home tile: walk through it to get home
+    const gateMat = new THREE.MeshStandardMaterial({
+      color: 0xc8453f,
+      roughness: 0.8,
+    });
+    const gate = new THREE.Group();
+    const postGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(postGeo, gateMat);
+      post.position.set(sx * 0.4, 0.25, 0);
+      post.castShadow = true;
+      gate.add(post);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.1), gateMat);
+    top.position.y = 0.52;
+    top.castShadow = true;
+    gate.add(top);
+    const roofGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.04, 3);
+    roofGeo.rotateZ(Math.PI / 2);
+    const cap = new THREE.Mesh(
+      roofGeo,
+      new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: 0.8 })
     );
-    hay.rotation.x = -Math.PI / 2;
-    hay.position.set(px, 0.01, pz);
-    this.board.add(hay);
-    // barn sits just outside the board on the nearest edge
+    cap.position.y = 0.6;
+    gate.add(cap);
+    gate.position.set(px, 0, pz - 0.4);
+    this.board.add(gate);
+    // barn and farmer stand just outside the board so no walkable tile looks taken
     const sides: [number, number][] = [
       [0, 1],
-      [0, -1],
       [-1, 0],
       [1, 0],
+      [0, -1],
     ];
     const edge = sides.find(([dx, dy]) => {
       const nx = x + dx;
       const ny = y + dy;
       return nx < 0 || ny < 0 || nx >= lv.W || ny >= lv.H;
-    }) ?? [0, 1];
+    });
+    if (!edge) return;
     const [ex, ey] = edge;
     const barn = new THREE.Group();
     const walls = await Promise.all(
@@ -602,18 +632,25 @@ export class VillageScene {
     const roof = await instance('town-roof-high-gable');
     roof.position.y = 1;
     barn.add(roof);
-    barn.scale.setScalar(0.62);
-    const bx = px + ex * 1.05;
-    const bz = pz + ey * 1.05;
+    barn.scale.setScalar(0.5);
+    let fx: number;
+    let fz: number;
     if (ey === 1) {
-      // the front edge faces the camera; put the barn beside home instead of hiding the board
-      barn.position.set(px + (x === 0 ? -1.05 : 1.05), -0.06, pz);
-    } else barn.position.set(bx, -0.06, bz);
+      // front edge faces the camera: tuck the barn into a front corner so home stays in view
+      const side = x + 1 < lv.W ? 1 : -1;
+      barn.position.set(px + side * 1.1, -0.06, pz + 1.05);
+      fx = px + side * 0.42;
+      fz = pz + 0.86;
+    } else {
+      barn.position.set(px + ex * 1.15, -0.06, pz + ey * 1.15);
+      fx = px + ex * 0.86 + ey * 0.35;
+      fz = pz + ey * 0.86 + ex * 0.35;
+    }
     this.board.add(barn);
     const farmer = await skinnedInstance('farmer');
-    const f = fit(farmer.root, { height: 0.8 });
-    f.position.copy(barn.position).add(new THREE.Vector3(0.3, 0, 0.42));
-    f.lookAt(px, 0, pz + 0.5);
+    const f = fit(farmer.root, { height: 0.62 });
+    f.position.set(fx, -0.06, fz);
+    f.lookAt(px, -0.06, pz);
     this.board.add(f);
     const mixer = new THREE.AnimationMixer(farmer.root);
     const idle =
@@ -622,9 +659,6 @@ export class VillageScene {
     if (idle) mixer.clipAction(idle).play();
     this.mixers.push(mixer);
     this.board.userData.farmer = { obj: f, mixer, clips: farmer.animations };
-    const sign = labelSprite('HOME', 0.28, { bg: '#FFE08A', font: 64 });
-    sign.position.set(px, 0.95, pz - 0.38);
-    this.board.add(sign);
   }
 
   private async addMud(px: number, pz: number, r: () => number) {
@@ -647,6 +681,14 @@ export class VillageScene {
       blob.position.set((r() - 0.5) * 0.55, 0.02, (r() - 0.5) * 0.55);
       g.add(blob);
     }
+    const cost = flatLabel('x2', 0.3, {
+      bg: '#FFF6E5',
+      border: '#5A3B22',
+      fg: '#5A3B22',
+      font: 64,
+    });
+    cost.position.set(0, 0.07, 0.18);
+    g.add(cost);
     g.position.set(px, 0, pz);
     this.board.add(g);
   }
@@ -692,11 +734,33 @@ export class VillageScene {
       !(this.walkable(x, y - 1) && this.walkable(x, y + 1));
     const g = new THREE.Group();
     if (bridge) {
-      const deck = fit(await instance('bridge_wood'), { width: 1.04 });
-      deck.position.y = WATER_Y - 0.02;
-      deck.scale.y *= 0.9;
-      if (!travelX) deck.rotation.y = Math.PI / 2;
-      g.add(deck);
+      const plank = new THREE.BoxGeometry(0.86, 0.06, 0.15);
+      const tones = [0xb7814f, 0xa87346, 0xc28c58];
+      for (let i = 0; i < 6; i++) {
+        const m = new THREE.Mesh(
+          plank,
+          new THREE.MeshStandardMaterial({
+            color: tones[i % 3] ?? C.wood,
+            roughness: 0.9,
+          })
+        );
+        m.position.set((i % 2) * 0.03 - 0.015, -0.03, -0.425 + i * 0.17);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        g.add(m);
+      }
+      const railMat = new THREE.MeshStandardMaterial({
+        color: 0x7a5232,
+        roughness: 0.9,
+      });
+      for (const sx of [-1, 1]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(0.06, 0.08, 1.02),
+          railMat
+        );
+        rail.position.set(sx * 0.4, -0.08, 0);
+        g.add(rail);
+      }
     } else {
       const path = new THREE.Mesh(
         new THREE.CircleGeometry(0.42, 20),
@@ -711,20 +775,19 @@ export class VillageScene {
       color: bridge ? C.wood : 0x6d4a2e,
       roughness: 0.9,
     });
-    const postGeo = new THREE.BoxGeometry(0.1, beamY + 0.12, 0.1);
+    const base = bridge ? WATER_Y : 0;
+    const postGeo = new THREE.BoxGeometry(0.1, beamY + 0.12 - base, 0.1);
     for (const s of [-1, 1]) {
       const post = new THREE.Mesh(postGeo, woodMat);
-      post.position.set(
-        s * 0.47,
-        (beamY + 0.12) / 2 + (bridge ? WATER_Y + 0.08 : 0),
-        0
-      );
+      post.position.set(s * 0.47, base + (beamY + 0.12 - base) / 2, 0);
       post.castShadow = true;
       g.add(post);
     }
+    const beamMat = woodMat.clone();
+    this.gateBeams.set(`${x},${y}`, beamMat);
     const beam = new THREE.Mesh(
       new THREE.BoxGeometry(1.08, 0.12, 0.16),
-      woodMat
+      beamMat
     );
     beam.position.set(0, beamY + 0.06, 0);
     beam.castShadow = true;
@@ -735,10 +798,6 @@ export class VillageScene {
       leaves.scale.set(2.2, 1.2, 1.6);
       leaves.position.set(0.15, beamY + 0.1, 0);
       g.add(leaves);
-      const trunk = fit(await instance('tree_oak'), {});
-      trunk.scale.setScalar(1.2);
-      trunk.position.set(0.62, 0, -0.1);
-      g.add(trunk);
     }
     const sign = labelSprite(`fits ${c}`, 0.3, { bg: '#FFF6E5', font: 64 });
     sign.position.set(0, beamY + 0.32, 0);
@@ -774,7 +833,7 @@ export class VillageScene {
       });
       o.material = Array.isArray(o.material) ? mats : (mats[0] ?? o.material);
     });
-    const f = fit(d.root, { depth: 0.95 });
+    const f = fit(d.root, { depth: 1.1 });
     const size = f.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : 0.7;
     this.back = h * 0.62;
@@ -839,14 +898,14 @@ export class VillageScene {
 
   private async makeStackItem(id: string): Promise<THREE.Group> {
     const g = new THREE.Group();
-    const obj = await itemObject(id, SLOT * 0.92);
+    const obj = await itemObject(id, SLOT * 1.15);
     const mats = ownMaterials(obj);
     const size = obj.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : SLOT;
     if (h < SLOT * 0.75) {
       // flat items ride on a little crate so every slot is the same height
       const crate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.3, SLOT - h, 0.26),
+        new THREE.BoxGeometry(0.36, SLOT - h, 0.32),
         new THREE.MeshStandardMaterial({ color: 0xc89462, roughness: 0.9 })
       );
       crate.position.y = (SLOT - h) / 2;
@@ -894,6 +953,13 @@ export class VillageScene {
     const lv = this.lv;
     if (!lv) return;
     this.lastHint = s;
+    this.riskyGates.clear();
+    if (!s.over)
+      for (const [dx, dy] of Object.values(DIRS)) {
+        const c = clearance(lv.tile(s.x + dx, s.y + dy));
+        if (c !== null && s.stack.length > c)
+          this.riskyGates.add(`${s.x + dx},${s.y + dy}`);
+      }
     const dirs: [Dir, number][] = [
       ['U', 0],
       ['L', Math.PI / 2],
@@ -910,6 +976,7 @@ export class VillageScene {
       const inside = nx >= 0 && ny >= 0 && nx < lv.W && ny < lv.H;
       const cost = t === 'M' ? 2 : 1;
       const ok =
+        t !== 'H' &&
         this.markersOn &&
         inside &&
         !s.over &&
@@ -931,6 +998,8 @@ export class VillageScene {
         this.wz(ny)
       );
       m.g.rotation.y = rot;
+      const tag = this.markerCost[i];
+      if (tag) tag.visible = t === 'M';
     });
     this.danger.clear();
     for (const sign of this.gateSigns.values())
@@ -1378,6 +1447,12 @@ export class VillageScene {
     this.ring.visible = !!this.lv;
     const beat = still ? 1 : 1 + Math.sin(time * 5) * 0.07;
     for (const m of this.markers) m.g.scale.setScalar(beat);
+    const glow = 0.45 + Math.sin(time * 8) * 0.35;
+    for (const [k, mat] of this.gateBeams) {
+      const on = this.riskyGates.has(k);
+      mat.emissive.setHex(on ? C.danger : 0x000000);
+      mat.emissiveIntensity = on ? glow : 0;
+    }
     this.stackRoot.rotation.y = this.donkey.rotation.y;
     this.layoutStack();
     const pulse = 0.35 + Math.sin(time * 9) * 0.3;

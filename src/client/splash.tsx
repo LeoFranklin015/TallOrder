@@ -20,59 +20,84 @@ export const Splash = () => {
   const countdown = useCountdown(d?.day.nextAt ?? 0);
   const played = d?.you.official ?? null;
 
+  const isMap = d?.day.kind === 'map';
+  const twistIcon =
+    d?.day.twist.icon === 'mud' ? (
+      <Icon.Mud size={26} />
+    ) : d?.day.twist.icon === 'crown' ? (
+      <Icon.Crown size={26} />
+    ) : (
+      <Icon.Sun size={26} />
+    );
+
   return (
     <div className="paper-grain flex h-full flex-col items-center px-4 pb-3 pt-3">
-      <div className="flex w-full max-w-[480px] items-center justify-between">
-        <h1 className="font-display text-[30px] font-semibold leading-none tracking-tight">
+      <div className="flex w-full max-w-[640px] items-start justify-between">
+        <h1 className="font-display text-[34px] font-semibold leading-none tracking-tight">
           Tall <span className="text-sun-dark">Order</span>
         </h1>
         {d && (
-          <span className="text-right text-[12px] font-extrabold uppercase leading-tight tracking-wider text-ink-soft">
-            {d.day.kind === 'map' ? 'Community map' : `No. ${d.day.dayNo}`}
-            <br />
-            {d.day.dateLabel}
+          <span className="text-right leading-tight">
+            <span className="block font-display text-[16px] font-semibold">
+              {isMap ? 'Community map' : `No. ${d.day.dayNo}`}
+            </span>
+            <span className="text-[13px] font-semibold text-ink-soft">
+              {d.day.dateLabel}
+            </span>
           </span>
         )}
       </div>
-      {d && (
-        <div className="mt-2 flex w-full max-w-[480px] items-center gap-2">
-          <span className="chip">
-            {d.day.kind === 'map' ? d.day.title : d.day.twist.name}
-          </span>
-          <span className="truncate text-[13px] font-semibold text-ink-soft">
-            {d.day.twist.rule}
-          </span>
+      <div className="my-2 flex min-h-0 w-full max-w-[640px] flex-1 flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-5">
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center sm:h-full sm:w-auto">
+          {d ? (
+            <MiniMap level={d.day.level} />
+          ) : (
+            <div className="trot text-5xl" aria-hidden="true">
+              🫏
+            </div>
+          )}
         </div>
-      )}
-      <div className="my-2 flex min-h-0 w-full max-w-[480px] flex-1 items-center justify-center">
-        {d ? (
-          <MiniMap level={d.day.level} />
-        ) : (
-          <div className="trot text-5xl" aria-hidden="true">
-            🫏
+        {d && (
+          <div className="w-full shrink-0 sm:w-[46%]">
+            <p className="font-display text-[20px] font-semibold leading-tight">
+              {isMap
+                ? `${d.day.title} by u/${d.day.author ?? 'someone'}`
+                : 'Carry stuff home. Low bridges knock off what’s too tall.'}
+            </p>
+            <div className="mt-2 flex items-start gap-2">
+              <span className="shrink-0">{twistIcon}</span>
+              <p className="text-[14px] font-semibold leading-snug">
+                <b className="font-extrabold">
+                  {isMap ? 'Rules' : `Today: ${d.day.twist.name}`}
+                </b>
+                <br />
+                <span className="text-ink-soft">{d.day.twist.rule}</span>
+              </p>
+            </div>
+            <p className="mt-2 text-[13px] font-bold text-ink-soft">
+              {d.stats.players > 0 ? (
+                <>
+                  {fmt(d.stats.players)} played{isMap ? '' : ' today'}
+                  {d.stats.bestScore !== null && d.stats.bestUser && (
+                    <>
+                      {' '}
+                      · Best:{' '}
+                      <b className="text-ink">{fmt(d.stats.bestScore)}</b> u/
+                      {d.stats.bestUser}
+                    </>
+                  )}
+                </>
+              ) : (
+                'Be the first one home.'
+              )}
+            </p>
           </div>
         )}
       </div>
-      <div className="w-full max-w-[480px]">
+      <div className="w-full max-w-[640px]">
         {err && (
           <p className="mb-2 text-center text-sm font-bold">
             Couldn't load today's map.
-          </p>
-        )}
-        {d && (
-          <p className="mb-2 text-center text-[13px] font-bold text-ink-soft">
-            {d.stats.players > 0 ? (
-              <>
-                {fmt(d.stats.players)}{' '}
-                {d.stats.players === 1 ? 'donkey' : 'donkeys'} home
-                {d.day.kind === 'map' ? '' : ' today'}
-                {d.stats.perfect > 0
-                  ? ` · ${Math.round((100 * d.stats.perfect) / d.stats.players)}% perfect haul`
-                  : ''}
-              </>
-            ) : (
-              'Be the first one home.'
-            )}
           </p>
         )}
         <button
@@ -83,10 +108,10 @@ export const Splash = () => {
             <>
               See your result <Stars n={played.stars} size={18} />
             </>
-          ) : d?.day.kind === 'map' ? (
+          ) : isMap ? (
             'Play this map'
           ) : (
-            "Start today's haul"
+            'Load the donkey'
           )}
         </button>
         <div className="mt-2 flex items-center justify-between text-[12px] font-extrabold text-ink-soft">
@@ -99,8 +124,8 @@ export const Splash = () => {
               'New map every day'
             )}
           </span>
-          {d && d.day.kind === 'daily' && <span>Next in {countdown}</span>}
-          {d?.day.kind === 'map' && <span>Made in the map builder</span>}
+          {d && !isMap && <span>Next in {countdown}</span>}
+          {isMap && <span>Made in the map builder</span>}
         </div>
       </div>
     </div>

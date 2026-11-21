@@ -325,9 +325,7 @@ export const App = () => {
       captionEl = <Caption text={warmupMsg ?? WARMUP_CAPTION[i] ?? ''} />;
     }
   } else if (phase.k === 'practice') {
-    label = day.isToday
-      ? 'Practice run. Your official result is saved.'
-      : 'Practice · old map';
+    label = day.isToday ? 'Practice' : 'Practice · old map';
   }
 
   const overlay = (() => {
