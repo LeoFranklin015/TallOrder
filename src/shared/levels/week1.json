@@ -1,0 +1,339 @@
+[
+  {
+    "id": "mon",
+    "title": "Bridge Day",
+    "twist": null,
+    "steps": 24,
+    "items": {
+      "cake": {
+        "value": 2
+      },
+      "goose": {
+        "value": 3
+      },
+      "mayor": {
+        "value": 5
+      },
+      "fish": {
+        "value": 1
+      }
+    },
+    "map": [
+      "cake . goose . . mayor",
+      ". . . . . .",
+      "~ B1 ~ ~ B3 ~",
+      ". . . . . .",
+      ". . . fish . .",
+      "H . . . . ."
+    ],
+    "rules": {
+      "gooseOnTop": false
+    },
+    "solution": {
+      "bestHaul": 11,
+      "daylightLeft": 2,
+      "bestScore": 1110,
+      "referenceRoute": "UURUUULRRRRRDLDDDLDLLL",
+      "finalStack": ["cake", "goose", "mayor", "fish"],
+      "distinctOutcomes": 16,
+      "uniqueBest": true,
+      "outcomesWithin2": 3
+    }
+  },
+  {
+    "id": "tue",
+    "title": "Three Bridges",
+    "twist": null,
+    "steps": 26,
+    "items": {
+      "mayor": {
+        "value": 5
+      },
+      "goose": {
+        "value": 3
+      },
+      "cake": {
+        "value": 2
+      },
+      "pie": {
+        "value": 2
+      },
+      "fish": {
+        "value": 1
+      },
+      "hat": {
+        "value": 1
+      }
+    },
+    "map": [
+      "mayor . . # . . goose",
+      ". . . cake . . .",
+      ". . . . . . .",
+      "~ B1 ~ B2 ~ B3 ~",
+      ". . . . . . pie",
+      "fish . # . . # .",
+      ". . . H . . hat"
+    ],
+    "rules": {
+      "gooseOnTop": false
+    },
+    "solution": {
+      "bestHaul": 11,
+      "daylightLeft": 0,
+      "bestScore": 1100,
+      "referenceRoute": "LLULURUUUULRRDRRRDDDRDDLLL",
+      "finalStack": ["fish", "mayor", "cake", "pie", "hat"],
+      "distinctOutcomes": 46,
+      "uniqueBest": true,
+      "outcomesWithin2": 7
+    }
+  },
+  {
+    "id": "wed",
+    "title": "Goose Day",
+    "twist": "gooseOnTop",
+    "rules": {
+      "gooseOnTop": true
+    },
+    "steps": 24,
+    "items": {
+      "goose": {
+        "value": 4
+      },
+      "cake": {
+        "value": 3
+      },
+      "pie": {
+        "value": 3
+      },
+      "jam": {
+        "value": 2
+      },
+      "fish": {
+        "value": 1
+      },
+      "hat": {
+        "value": 1
+      }
+    },
+    "map": [
+      "pie . . . . . cake",
+      ". . . . . . .",
+      ". . . jam . . .",
+      "B2 ~ ~ B3 ~ ~ ~",
+      ". # . goose . # .",
+      ". # . . . # .",
+      "fish . . H . . hat"
+    ],
+    "solution": {
+      "bestHaul": 11,
+      "daylightLeft": 0,
+      "bestScore": 1100,
+      "referenceRoute": "LLLUUUUUURRRRRRDDLLLDDDD",
+      "finalStack": ["fish", "pie", "cake", "goose"],
+      "distinctOutcomes": 18,
+      "uniqueBest": true,
+      "outcomesWithin2": 3
+    }
+  },
+  {
+    "id": "thu",
+    "title": "Bird Day",
+    "twist": "birds",
+    "steps": 28,
+    "items": {
+      "mayor": {
+        "value": 5
+      },
+      "goose": {
+        "value": 3
+      },
+      "cake": {
+        "value": 2
+      },
+      "pie": {
+        "value": 2
+      },
+      "boot": {
+        "value": 0
+      }
+    },
+    "map": [
+      "mayor . . . . . goose",
+      ". . . . . . .",
+      ". . # . # . .",
+      "~ B3 ~ ~ ~ B2 ~",
+      ". . . . . . .",
+      "cake . boot K . . pie",
+      ". . # H # . ."
+    ],
+    "rules": {
+      "gooseOnTop": false
+    },
+    "solution": {
+      "bestHaul": 12,
+      "daylightLeft": 0,
+      "bestScore": 1200,
+      "referenceRoute": "URRRULUUUURLLLLLLRDDDDDLRRRD",
+      "finalStack": ["pie", "goose", "mayor", "cake"],
+      "distinctOutcomes": 27,
+      "uniqueBest": true,
+      "outcomesWithin2": 3
+    }
+  },
+  {
+    "id": "fri",
+    "title": "Market Day",
+    "twist": "branches",
+    "steps": 30,
+    "items": {
+      "cheese": {
+        "value": 3
+      },
+      "jam": {
+        "value": 2
+      },
+      "apple": {
+        "value": 1
+      },
+      "bread": {
+        "value": 2
+      },
+      "egg": {
+        "value": 2
+      },
+      "milk": {
+        "value": 3
+      },
+      "melon": {
+        "value": 4
+      }
+    },
+    "map": [
+      "cheese . . # . . . jam",
+      ". . T2 . . . . .",
+      "apple . . . # . T1 .",
+      "~ ~ B2 ~ ~ ~ B3 ~",
+      ". . . . . . . .",
+      "bread . # . melon egg . .",
+      ". . . . T2 . . milk",
+      ". . . H . . . ."
+    ],
+    "rules": {
+      "gooseOnTop": false
+    },
+    "solution": {
+      "bestHaul": 13,
+      "daylightLeft": 2,
+      "bestScore": 1310,
+      "referenceRoute": "UUULUUUULLDDRRDDRRDRRRDDLLLL",
+      "finalStack": ["cheese", "apple", "melon", "egg", "milk"],
+      "distinctOutcomes": 72,
+      "uniqueBest": true,
+      "outcomesWithin2": 8
+    }
+  },
+  {
+    "id": "sat",
+    "title": "Mud Day",
+    "twist": "mud",
+    "steps": 28,
+    "items": {
+      "cake": {
+        "value": 2
+      },
+      "goose": {
+        "value": 3
+      },
+      "mayor": {
+        "value": 5
+      },
+      "pie": {
+        "value": 2
+      },
+      "hat": {
+        "value": 1
+      },
+      "fish": {
+        "value": 1
+      }
+    },
+    "map": [
+      "cake . M M . . goose",
+      ". . M . # . .",
+      ". # . . M . .",
+      "~ B2 ~ ~ ~ B3 ~",
+      ". . M M M . .",
+      "pie . . . . M mayor",
+      "fish . . H . . hat"
+    ],
+    "rules": {
+      "gooseOnTop": false
+    },
+    "solution": {
+      "bestHaul": 12,
+      "daylightLeft": 1,
+      "bestScore": 1205,
+      "referenceRoute": "RRRUULUUUURDDLDDDLLLLLDRRR",
+      "finalStack": ["hat", "mayor", "goose", "pie", "fish"],
+      "distinctOutcomes": 32,
+      "uniqueBest": true,
+      "outcomesWithin2": 5
+    }
+  },
+  {
+    "id": "sun",
+    "title": "Grand Haul",
+    "twist": "everything",
+    "rules": {
+      "gooseOnTop": true
+    },
+    "steps": 32,
+    "items": {
+      "mayor": {
+        "value": 5
+      },
+      "goose": {
+        "value": 4
+      },
+      "pie": {
+        "value": 3
+      },
+      "cake": {
+        "value": 2
+      },
+      "jam": {
+        "value": 2
+      },
+      "fish": {
+        "value": 1
+      },
+      "hat": {
+        "value": 1
+      },
+      "boot": {
+        "value": 0
+      }
+    },
+    "map": [
+      "mayor . . # . M . jam",
+      ". . T2 . . M . .",
+      "cake . # . pie . . #",
+      "~ B3 ~ ~ ~ ~ B2 ~",
+      ". . . K . . . .",
+      "boot . # . . # . hat",
+      ". M . . T3 . goose .",
+      "fish . # H # . . ."
+    ],
+    "solution": {
+      "bestHaul": 13,
+      "daylightLeft": 0,
+      "bestScore": 1300,
+      "referenceRoute": "UUULLUUUULRRDRRDRRDDRDDLUULLDLDD",
+      "finalStack": ["mayor", "pie", "hat", "goose"],
+      "distinctOutcomes": 100,
+      "uniqueBest": true,
+      "outcomesWithin2": 7
+    }
+  }
+]

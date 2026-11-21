@@ -1,0 +1,605 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  DIR_LIST,
+  DIRS,
+  haulOf,
+  Level,
+  startState,
+  step,
+  type Dir,
+  type GameEvent,
+  type LevelSpec,
+  type State,
+} from '../../shared/engine';
+import { itemName } from '../../shared/daily';
+import { VillageScene } from './scene';
+import { thumbs } from './thumbs';
+import { Icon } from './ui';
+import { isMuted, setMuted, sfx } from './audio';
+
+export type FinishInfo = {
+  route: string;
+  state: State;
+  lost: { bonk: number; bird: number; honk: number };
+};
+
+type Props = {
+  spec: LevelSpec;
+  title: string;
+  label?: string | null;
+  best?: number | null;
+  onFinish: (f: FinishInfo) => void;
+  onBack?: (() => void) | null;
+  onHelp?: () => void;
+  autoplay?: {
+    route: string;
+    stepMs: number;
+    onStep?: (i: number) => void;
+    onDone?: () => void;
+  } | null;
+  locked?: boolean;
+  overlay?: ReactNode;
+  caption?: ReactNode;
+  resetKey?: number;
+};
+
+const DIR_NAME: Record<Dir, string> = {
+  U: 'up',
+  D: 'down',
+  L: 'left',
+  R: 'right',
+};
+
+const describe = (lv: Level, s: State, events: GameEvent[]): string => {
+  const parts: string[] = [];
+  for (const e of events) {
+    if (e.t === 'pick')
+      parts.push(`Picked up ${itemName(e.item)}. Haul ${haulOf(lv, s.stack)}.`);
+    else if (e.t === 'bonk')
+      parts.push(
+        `Bonk! ${lv.tile(s.x, s.y).startsWith('T') ? 'A branch' : 'The bridge'} knocked off ${e.items.map(itemName).join(' and ')}.`
+      );
+    else if (e.t === 'bird') parts.push(`A bird stole ${itemName(e.item)}!`);
+    else if (e.t === 'honk')
+      parts.push(`Honk! The goose sent ${itemName(e.item)} flying.`);
+    else if (e.t === 'mud') parts.push('Squelch. Mud costs 2 daylight.');
+    else if (e.t === 'home') parts.push(`Home! Haul ${e.haul}.`);
+    else if (e.t === 'sunset') parts.push('The sun set before you got home.');
+  }
+  if (!parts.length) parts.push(`${s.daylight} daylight left.`);
+  return parts.join(' ');
+};
+
+const sky = (f: number): string => {
+  if (f > 0.4)
+    return 'linear-gradient(180deg,#bfe3ef 0%,#e9f1df 55%,#fcefd6 100%)';
+  if (f > 0.15)
+    return 'linear-gradient(180deg,#ffc89a 0%,#fde0b8 55%,#fcefd6 100%)';
+  if (f > 0)
+    return 'linear-gradient(180deg,#f59e7a 0%,#f9c9a0 55%,#f4dcc0 100%)';
+  return 'linear-gradient(180deg,#5d6aa8 0%,#a593b4 60%,#d8bfae 100%)';
+};
+
+export const GameScreen = (p: Props) => {
+  const lv = useMemo(() => new Level(p.spec), [p.spec]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<VillageScene | null>(null);
+  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const loadKey = `${p.spec.id}:${p.resetKey ?? 0}`;
+  const ready = readyKey === loadKey;
+  const [hist, setHist] = useState<State[]>(() => [startState(lv)]);
+  const histRef = useRef(hist);
+  const routeRef = useRef('');
+  const lostRef = useRef({ bonk: 0, bird: 0, honk: 0 });
+  const lostHist = useRef<{ bonk: number; bird: number; honk: number }[]>([]);
+  const busy = useRef(false);
+  const moveRef = useRef<(d: Dir) => void>(() => undefined);
+  const queued = useRef<Dir | null>(null);
+  const [status, setStatus] = useState('');
+  const [hint, setHint] = useState<string | null>(null);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [muted, setMutedState] = useState(isMuted());
+  const [icons, setIcons] = useState<Record<string, string>>({});
+  const [shake, setShake] = useState(0);
+  const warned = useRef(false);
+  const s = hist[hist.length - 1] ?? startState(lv);
+  const propsRef = useRef(p);
+  useLayoutEffect(() => {
+    propsRef.current = p;
+  });
+
+  const commit = (h: State[]) => {
+    histRef.current = h;
+    setHist(h);
+  };
+
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const scene = new VillageScene(c, {
+      onTap: (x, y) => {
+        const cur = histRef.current[histRef.current.length - 1];
+        if (!cur) return;
+        const d = DIR_LIST.find(
+          (k) => cur.x + DIRS[k][0] === x && cur.y + DIRS[k][1] === y
+        );
+        if (d) moveRef.current(d);
+      },
+      onSwipe: (d) => moveRef.current(d),
+    });
+    sceneRef.current = scene;
+    return () => {
+      scene.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const start = startState(lv);
+    routeRef.current = '';
+    lostRef.current = { bonk: 0, bird: 0, honk: 0 };
+    lostHist.current = [];
+    queued.current = null;
+    busy.current = false;
+    const scene = sceneRef.current;
+    if (!scene) return;
+    let live = true;
+    void scene.setLevel(lv, start).then(() => {
+      if (!live) return;
+      scene.setDaylight(1);
+      commit([start]);
+      setStatus(
+        `${lv.spec.title}. ${start.daylight} daylight. Use the arrows or swipe to move.`
+      );
+      setReadyKey(loadKey);
+    });
+    void thumbs(
+      Object.keys(lv.spec.items).map((id) => `item:${id}`),
+      96
+    ).then((t) => live && setIcons(t));
+    return () => {
+      live = false;
+    };
+  }, [lv, loadKey]);
+
+  const move = useCallback(
+    async (d: Dir) => {
+      const props = propsRef.current;
+      const scene = sceneRef.current;
+      if (!scene || !ready) return;
+      if (busy.current) {
+        queued.current = d;
+        return;
+      }
+      const cur = histRef.current[histRef.current.length - 1];
+      if (!cur || cur.over) return;
+      const r = step(lv, cur, d);
+      if (!r) {
+        scene.bump(d);
+        setShake((n) => n + 1);
+        const [dx, dy] = DIRS[d];
+        const t = lv.tile(cur.x + dx, cur.y + dy);
+        if (t === 'M' && cur.daylight < 2)
+          setHint('Not enough daylight for mud.');
+        else if (!warned.current) setHint("Can't go there.");
+        warned.current = true;
+        return;
+      }
+      busy.current = true;
+      routeRef.current += d;
+      const lost = { ...lostRef.current };
+      for (const e of r.events) {
+        if (e.t === 'bonk') lost.bonk += e.items.length;
+        if (e.t === 'bird') lost.bird++;
+        if (e.t === 'honk') lost.honk++;
+      }
+      lostHist.current.push(lostRef.current);
+      lostRef.current = lost;
+      commit([...histRef.current, r.state]);
+      setStatus(describe(lv, r.state, r.events));
+      setHint(null);
+      scene.setDaylight(r.state.daylight / lv.spec.steps);
+      await scene.play(cur, r);
+      busy.current = false;
+      if (r.state.over === 'home') {
+        props.onFinish({
+          route: routeRef.current,
+          state: r.state,
+          lost: lostRef.current,
+        });
+        return;
+      }
+      const q = queued.current;
+      queued.current = null;
+      if (q && !props.autoplay) void moveRef.current(q);
+    },
+    [lv, ready]
+  );
+  useLayoutEffect(() => {
+    moveRef.current = (d: Dir) => {
+      if (propsRef.current.locked || propsRef.current.autoplay) return;
+      void move(d);
+    };
+  }, [move]);
+
+  const undo = useCallback(() => {
+    const h = histRef.current;
+    if (h.length < 2 || p.locked) return;
+    queued.current = null;
+    const next = h.slice(0, -1);
+    const prev = next[next.length - 1];
+    if (!prev) return;
+    busy.current = false;
+    routeRef.current = routeRef.current.slice(0, -1);
+    lostRef.current = lostHist.current.pop() ?? { bonk: 0, bird: 0, honk: 0 };
+    commit(next);
+    sfx.tap();
+    setStatus(`Undo. ${prev.daylight} daylight left.`);
+    void sceneRef.current?.snap(prev);
+    sceneRef.current?.setDaylight(prev.daylight / lv.spec.steps);
+  }, [lv, p.locked]);
+
+  const restart = useCallback(
+    (force = false) => {
+      if (p.locked) return;
+      if (!force && histRef.current.length - 1 > 5) {
+        setConfirmRestart(true);
+        return;
+      }
+      setConfirmRestart(false);
+      queued.current = null;
+      busy.current = false;
+      const start = startState(lv);
+      routeRef.current = '';
+      lostRef.current = { bonk: 0, bird: 0, honk: 0 };
+      lostHist.current = [];
+      commit([start]);
+      sfx.tap();
+      setStatus(`Started over. ${start.daylight} daylight.`);
+      void sceneRef.current?.snap(start);
+      sceneRef.current?.setDaylight(1);
+    },
+    [lv, p.locked]
+  );
+
+  // keyboard
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('[role=dialog]'))
+        return;
+      const map: Record<string, Dir> = {
+        ArrowUp: 'U',
+        ArrowDown: 'D',
+        ArrowLeft: 'L',
+        ArrowRight: 'R',
+        w: 'U',
+        s: 'D',
+        a: 'L',
+        d: 'R',
+        W: 'U',
+        S: 'D',
+        A: 'L',
+        D: 'R',
+      };
+      const d = map[e.key];
+      if (d) {
+        e.preventDefault();
+        moveRef.current(d);
+      } else if (e.key === 'z' || e.key === 'u' || e.key === 'Backspace')
+        undo();
+      else if (e.key === 'r') restart();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, restart]);
+
+  // scripted demo (tutorial)
+  useEffect(() => {
+    const auto = propsRef.current.autoplay;
+    if (!auto || !ready) return;
+    let i = 0;
+    let live = true;
+    const tick = async () => {
+      if (!live) return;
+      const d = auto.route[i];
+      if (!d || (d !== 'U' && d !== 'D' && d !== 'L' && d !== 'R')) {
+        auto.onDone?.();
+        return;
+      }
+      auto.onStep?.(i);
+      await new Promise((ok) => setTimeout(ok, 380));
+      if (!live) return;
+      await move(d);
+      i++;
+      setTimeout(() => void tick(), auto.stepMs);
+    };
+    const t = setTimeout(() => void tick(), 700);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, p.autoplay?.route]);
+
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(null), 1600);
+    return () => clearTimeout(t);
+  }, [hint]);
+
+  useEffect(() => {
+    sceneRef.current?.refit();
+  }, [p.overlay]);
+
+  const f = s.daylight / lv.spec.steps;
+  const haul = haulOf(lv, s.stack);
+  const low = s.daylight <= 3 && !s.over;
+  const controlsOff = !!p.locked || !!p.autoplay || !ready;
+
+  return (
+    <div className="relative mx-auto flex h-full w-full max-w-[560px] flex-col">
+      {/* top bar */}
+      <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+        {p.onBack ? (
+          <button
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-cream-2"
+            onClick={p.onBack}
+            aria-label="Back"
+          >
+            <Icon.Back />
+          </button>
+        ) : (
+          <span className="w-1" />
+        )}
+        <h1 className="min-w-0 flex-1 truncate font-display text-[17px] font-semibold">
+          {p.title}
+        </h1>
+        {p.onHelp && (
+          <button
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-cream-2"
+            onClick={p.onHelp}
+            aria-label="Menu and help"
+          >
+            <Icon.Help />
+          </button>
+        )}
+        <button
+          className="grid h-9 w-9 place-items-center rounded-full hover:bg-cream-2"
+          onClick={() => {
+            setMuted(!muted);
+            setMutedState(!muted);
+          }}
+          aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+        >
+          <Icon.Sound on={!muted} />
+        </button>
+      </div>
+
+      {/* daylight bar */}
+      <div
+        className="flex h-9 shrink-0 items-center gap-3 px-4"
+        aria-label={`${s.daylight} daylight left`}
+      >
+        <div className="relative h-full flex-1">
+          <svg
+            className="absolute inset-0 h-full w-full"
+            viewBox="0 0 100 36"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 32 Q50 2 98 32"
+              fill="none"
+              stroke="#e5cfa6"
+              strokeWidth="3"
+              strokeDasharray="1 5"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d="M0 33 H100"
+              stroke="#3b2f2a"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          {(() => {
+            const t = 1 - f;
+            const x = 2 + 96 * t;
+            const y = 32 - 30 * 4 * t * (1 - t) * 0.95;
+            return (
+              <span
+                className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                style={{ left: `${x}%`, top: `${(y / 36) * 100}%` }}
+              >
+                {s.daylight > 0 ? (
+                  <Icon.Sun size={26} className={low ? 'pulse-warn' : ''} />
+                ) : (
+                  <Icon.Moon size={24} />
+                )}
+              </span>
+            );
+          })()}
+        </div>
+        <div
+          className={`min-w-[86px] text-right font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
+        >
+          <span className={low ? 'inline-block pulse-warn' : ''}>
+            {s.daylight}
+          </span>{' '}
+          daylight
+        </div>
+      </div>
+
+      {/* board */}
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden rounded-[22px] mx-2 border-[2.5px] border-ink transition-[background] duration-700"
+        style={{ background: sky(f) }}
+      >
+        <canvas
+          ref={canvasRef}
+          className={`absolute inset-0 h-full w-full touch-none ${shake ? '' : ''}`}
+          aria-label="Village board"
+          role="img"
+        />
+        {!ready && (
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="text-center">
+              <div className="trot text-4xl" aria-hidden="true">
+                🫏
+              </div>
+              <p className="mt-2 font-display font-medium">
+                Loading the cart...
+              </p>
+            </div>
+          </div>
+        )}
+        {p.label && (
+          <div className="absolute left-2 top-2 rounded-full border-2 border-ink bg-paper/95 px-3 py-0.5 text-[12px] font-extrabold">
+            {p.label}
+          </div>
+        )}
+        {p.caption}
+        {hint && (
+          <div
+            key={shake}
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink bg-paper px-3 py-1 text-sm font-extrabold shake-x"
+          >
+            {hint}
+          </div>
+        )}
+        {s.over === 'sunset' && (
+          <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
+            <p className="font-display text-lg font-semibold">
+              The sun set before you got home.
+            </p>
+            <div className="mt-2 flex justify-center gap-2">
+              <button className="btn btn-sun px-5 py-2" onClick={undo}>
+                Undo
+              </button>
+              <button
+                className="btn btn-paper px-5 py-2"
+                onClick={() => restart(true)}
+              >
+                Start over
+              </button>
+            </div>
+          </div>
+        )}
+        {p.overlay}
+      </div>
+
+      {/* stack strip */}
+      <div
+        className="flex shrink-0 items-center gap-2 px-4 pt-2"
+        aria-label="Your stack"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
+          {s.stack.length === 0 ? (
+            <span className="text-sm font-semibold text-ink-soft">
+              Empty saddle
+            </span>
+          ) : (
+            [...s.stack].reverse().map((id, i) => (
+              <span
+                key={`${id}-${s.stack.length - i}`}
+                className="flex shrink-0 items-center gap-0.5 rounded-xl border-2 border-ink bg-paper py-0.5 pl-0.5 pr-1.5 text-[13px] font-extrabold"
+                title={itemName(id)}
+              >
+                {icons[`item:${id}`] ? (
+                  <img src={icons[`item:${id}`]} alt="" className="h-6 w-6" />
+                ) : (
+                  <span className="h-6 w-6" />
+                )}
+                {lv.value(id)}
+              </span>
+            ))
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-baseline justify-between px-4 pb-1">
+        <span className="font-display text-lg font-semibold">
+          Haul <span className="tabular-nums">{haul}</span>
+        </span>
+        <span className="text-sm font-extrabold text-ink-soft">
+          Best {p.best ?? '?'}
+        </span>
+      </div>
+
+      {/* controls */}
+      <div
+        className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pb-3"
+        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
+        <button
+          className="btn btn-paper flex h-12 items-center justify-center gap-1.5 justify-self-start px-4"
+          onClick={undo}
+          disabled={controlsOff || hist.length < 2}
+        >
+          <Icon.Undo size={20} /> Undo
+        </button>
+        <div className="grid grid-cols-3 grid-rows-2 gap-1.5">
+          {(['U', 'L', 'D', 'R'] as const).map((d) => (
+            <button
+              key={d}
+              className={`btn btn-paper grid h-14 w-14 place-items-center ${d === 'U' ? 'col-start-2 row-start-1' : d === 'L' ? 'col-start-1 row-start-2' : d === 'D' ? 'col-start-2 row-start-2' : 'col-start-3 row-start-2'}`}
+              onClick={() => moveRef.current(d)}
+              disabled={controlsOff || !!s.over}
+              aria-label={`Move ${DIR_NAME[d]}`}
+            >
+              <Icon.Arrow dir={d} />
+            </button>
+          ))}
+        </div>
+        <button
+          className="btn btn-paper flex h-12 items-center justify-center gap-1.5 justify-self-end px-4"
+          onClick={() => restart()}
+          disabled={controlsOff || hist.length < 2}
+        >
+          <Icon.Restart size={20} /> Restart
+        </button>
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {status}
+      </p>
+
+      {confirmRestart && (
+        <div
+          className="absolute inset-0 z-40 grid place-items-center bg-[rgba(59,47,42,0.35)] fade-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Start over"
+        >
+          <div className="card mx-6 p-5 text-center pop-in">
+            <p className="font-display text-xl font-semibold">Start over?</p>
+            <p className="mt-1 text-sm font-semibold text-ink-soft">
+              Your moves will be lost.
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button
+                className="btn btn-paper px-5 py-2"
+                onClick={() => setConfirmRestart(false)}
+              >
+                Keep going
+              </button>
+              <button
+                className="btn btn-sun px-5 py-2"
+                onClick={() => restart(true)}
+              >
+                Start over
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,1350 @@
+import * as THREE from 'three';
+import {
+  clearance,
+  DIRS,
+  type Dir,
+  isBlocked,
+  Level,
+  type State,
+  type StepResult,
+} from '../../shared/engine';
+import {
+  fit,
+  instance,
+  itemObject,
+  ownMaterials,
+  skinnedInstance,
+} from './assets';
+import { disposeSprite, labelSprite } from './labels';
+import { ease, Tweens } from './tween';
+import { buzz, sfx } from './audio';
+
+export const SLOT = 0.26;
+const GROUND_H = 0.5;
+const BOARD_ITEM_SCALE = 1.55;
+const WATER_Y = -0.16;
+
+const C = {
+  grass: 0x9ccb5b,
+  grassAlt: 0x93c253,
+  dirt: 0xb47a4a,
+  dirtDark: 0x8c5a35,
+  water: 0x6ec3e6,
+  waterDeep: 0x3fa2cf,
+  wood: 0xa8693a,
+  woodDark: 0x7a4a26,
+  mud: 0x8c6a4f,
+  mudDark: 0x6b4e38,
+  danger: 0xe5484d,
+};
+
+type Callbacks = {
+  onTap: (x: number, y: number) => void;
+  onSwipe: (d: Dir) => void;
+};
+
+type Particle = {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  life: number;
+  max: number;
+  spin: THREE.Vector3;
+  gravity: number;
+  fade: boolean;
+};
+
+const reducedMotion = () =>
+  typeof matchMedia !== 'undefined' &&
+  matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const rand = (seed: number) => {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+};
+
+export class VillageScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+  private camTarget = new THREE.Vector3();
+  private shake = 0;
+  private tweens = new Tweens();
+  private clock = new THREE.Clock();
+  private raf = 0;
+  private board = new THREE.Group();
+  private lv: Level | null = null;
+  private donkey = new THREE.Group();
+  private donkeyMixer: THREE.AnimationMixer | null = null;
+  private donkeyActions = new Map<string, THREE.AnimationAction>();
+  private currentAction: THREE.AnimationAction | null = null;
+  private back = 0.45;
+  private stackRoot = new THREE.Group();
+  private stackObjs: THREE.Group[] = [];
+  private itemObjs = new Map<number, THREE.Group>();
+  private birdObjs = new Map<
+    number,
+    { g: THREE.Group; mixer: THREE.AnimationMixer | null }
+  >();
+  private honkTags = new Map<number, THREE.Sprite>();
+  private mixers: THREE.AnimationMixer[] = [];
+  private water: THREE.Mesh[] = [];
+  private bobbers: { o: THREE.Object3D; base: number; phase: number }[] = [];
+  private particles: Particle[] = [];
+  private danger = new Set<number>();
+  private gateSigns = new Map<string, THREE.Sprite>();
+  private lean = 0;
+  private leanVel = 0;
+  private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private pointer: { x: number; y: number; id: number } | null = null;
+  private cb: Callbacks;
+  private canvas: HTMLCanvasElement;
+  private ro: ResizeObserver;
+  private disposed = false;
+  private stackPeak = 0;
+
+  constructor(canvas: HTMLCanvasElement, cb: Callbacks) {
+    this.canvas = canvas;
+    this.cb = cb;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.hemi = new THREE.HemisphereLight(0xfff6e5, 0x7fae4e, 1.6);
+    this.sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
+    this.sun.position.set(-4, 10, 6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.radius = 3;
+    this.scene.add(
+      this.hemi,
+      this.sun,
+      this.sun.target,
+      this.board,
+      this.donkey,
+      this.stackRoot
+    );
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(canvas);
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onCancel);
+    this.resize();
+    this.loop();
+  }
+
+  // ---------- input ----------
+  private onDown = (e: PointerEvent) => {
+    this.pointer = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  };
+  private onCancel = () => {
+    this.pointer = null;
+  };
+  private onUp = (e: PointerEvent) => {
+    const p = this.pointer;
+    this.pointer = null;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 24) {
+      this.cb.onSwipe(
+        Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U'
+      );
+      return;
+    }
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - r.left) / r.width) * 2 - 1,
+      -((e.clientY - r.top) / r.height) * 2 + 1
+    );
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    if (
+      ray.ray.intersectPlane(
+        new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+        hit
+      ) &&
+      this.lv
+    ) {
+      const t = this.toTile(hit);
+      if (t) this.cb.onTap(t[0], t[1]);
+    }
+  };
+
+  // ---------- coordinates ----------
+  private wx(x: number) {
+    return x - ((this.lv?.W ?? 1) - 1) / 2;
+  }
+  private wz(y: number) {
+    return y - ((this.lv?.H ?? 1) - 1) / 2;
+  }
+  private toTile(v: THREE.Vector3): [number, number] | null {
+    if (!this.lv) return null;
+    const x = Math.round(v.x + (this.lv.W - 1) / 2);
+    const y = Math.round(v.z + (this.lv.H - 1) / 2);
+    return x >= 0 && y >= 0 && x < this.lv.W && y < this.lv.H ? [x, y] : null;
+  }
+
+  // ---------- layout ----------
+  private resize() {
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.frame();
+  }
+
+  private frame() {
+    const lv = this.lv;
+    const hw = (lv?.W ?? 5) / 2 + 0.12;
+    const hd = (lv?.H ?? 5) / 2 + 0.12;
+    const top = Math.max(3, this.stackPeak + 1) * SLOT + this.back + 0.3;
+    const pts: THREE.Vector3[] = [];
+    for (const x of [-hw, hw])
+      for (const z of [-hd, hd])
+        for (const y of [-GROUND_H, z < 0 ? top : 0.4])
+          pts.push(new THREE.Vector3(x, y, z));
+    const cam = this.camera;
+    const dir = new THREE.Vector3(0, cam.aspect < 0.85 ? 2.3 : 1.45, 1).normalize();
+    const target = new THREE.Vector3(0, 0, 0);
+    let dist = 14;
+    const right = new THREE.Vector3();
+    const up = new THREE.Vector3();
+    const p = new THREE.Vector3();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    let lastY0 = -1;
+    let lastHalfH = 1;
+    for (let i = 0; i < 8; i++) {
+      cam.position.copy(target).addScaledVector(dir, dist);
+      cam.lookAt(target);
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (const q of pts) {
+        p.copy(q).project(cam);
+        x0 = Math.min(x0, p.x);
+        x1 = Math.max(x1, p.x);
+        y0 = Math.min(y0, p.y);
+        y1 = Math.max(y1, p.y);
+      }
+      const ext = Math.max((x1 - x0) / 2 / 0.97, (y1 - y0) / 2 / 0.95);
+      const halfH = dist * tanV;
+      right.setFromMatrixColumn(cam.matrixWorld, 0);
+      up.setFromMatrixColumn(cam.matrixWorld, 1);
+      target.addScaledVector(right, ((x0 + x1) / 2) * halfH * cam.aspect);
+      target.addScaledVector(up, ((y0 + y1) / 2) * halfH);
+      dist *= ext;
+      lastY0 = y0;
+      lastHalfH = halfH;
+    }
+    // portrait boards are width-bound: give the spare room to the sky, not the foreground
+    const slack = lastY0 + 0.95;
+    if (slack > 0.02) target.addScaledVector(up, slack * lastHalfH * 0.9);
+    this.camTarget.copy(target);
+    cam.position.copy(target).addScaledVector(dir, dist);
+    cam.lookAt(target);
+    cam.updateProjectionMatrix();
+  }
+
+  // ---------- level build ----------
+  async setLevel(lv: Level, state: State): Promise<void> {
+    this.clearBoard();
+    this.lv = lv;
+    this.stackPeak = 0;
+    const tasks: Promise<unknown>[] = [];
+    const r = rand(
+      lv.spec.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7)
+    );
+    const grassTop = (alt: boolean) =>
+      new THREE.MeshStandardMaterial({
+        color: alt ? C.grassAlt : C.grass,
+        roughness: 1,
+      });
+    const side = new THREE.MeshStandardMaterial({
+      color: C.dirt,
+      roughness: 1,
+    });
+    const bottom = new THREE.MeshStandardMaterial({
+      color: C.dirtDark,
+      roughness: 1,
+    });
+    const tops = [grassTop(false), grassTop(true)];
+    const M = 1;
+    for (let y = -M; y < lv.H + M; y++) {
+      for (let x = -M; x < lv.W + M; x++) {
+        const inside = x >= 0 && y >= 0 && x < lv.W && y < lv.H;
+        const t = inside ? lv.tile(x, y) : 'edge';
+        const river = t === '~' || /^B\d$/.test(t);
+        const h = river ? GROUND_H - 0.28 : GROUND_H;
+        const geo = new THREE.BoxGeometry(1, h, 1);
+        const top = tops[(x + y) & 1] ?? side;
+        const mesh = new THREE.Mesh(geo, [
+          side,
+          side,
+          river ? bottom : top,
+          bottom,
+          side,
+          side,
+        ]);
+        mesh.position.set(this.wx(x), -GROUND_H + h / 2, this.wz(y));
+        mesh.receiveShadow = true;
+        if (!inside) mesh.position.y -= 0.06;
+        this.board.add(mesh);
+        if (river) this.addWater(x, y, lv);
+        if (!inside) tasks.push(this.addMargin(x, y, r));
+        else tasks.push(this.addTile(x, y, t, lv, r));
+      }
+    }
+    tasks.push(this.buildDonkey());
+    await Promise.all(tasks);
+    await this.snap(state);
+    this.frame();
+  }
+
+  private clearBoard() {
+    this.tweens.finishAll();
+    for (const p of this.particles) this.scene.remove(p.mesh);
+    this.particles = [];
+    this.board.traverse((o) => {
+      if (o instanceof THREE.Sprite) disposeSprite(o);
+    });
+    this.board.clear();
+    this.stackRoot.clear();
+    this.stackObjs = [];
+    this.itemObjs.clear();
+    this.birdObjs.clear();
+    this.honkTags.clear();
+    this.gateSigns.clear();
+    this.mixers = [];
+    this.water = [];
+    this.bobbers = [];
+  }
+
+  private addWater(x: number, y: number, lv: Level) {
+    const geo = new THREE.PlaneGeometry(1.001, 1.001, 4, 4);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshStandardMaterial({
+      color: C.water,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(this.wx(x), WATER_Y, this.wz(y));
+    m.receiveShadow = true;
+    m.userData.base = Float32Array.from(geo.attributes.position?.array ?? []);
+    this.board.add(m);
+    this.water.push(m);
+    if (lv.tile(x, y) === '~' && (x * 7 + y * 3) % 4 === 0) {
+      void instance('lily_small').then((o) => {
+        const l = fit(o, { width: 0.32 });
+        l.position.set(this.wx(x) + 0.18, WATER_Y + 0.01, this.wz(y) - 0.1);
+        l.rotation.y = x + y;
+        this.board.add(l);
+        this.bobbers.push({ o: l, base: l.position.y, phase: x * 1.3 + y });
+      });
+    }
+  }
+
+  private async addMargin(x: number, y: number, r: () => number) {
+    const v = r();
+    const px = this.wx(x) + (r() - 0.5) * 0.3;
+    const pz = this.wz(y) + (r() - 0.5) * 0.3;
+    const name =
+      v < 0.28
+        ? r() < 0.5
+          ? 'tree_oak'
+          : 'tree_default'
+        : v < 0.4
+          ? 'tree_cone'
+          : v < 0.55
+            ? 'plant_bush'
+            : v < 0.68
+              ? 'flower_yellowA'
+              : v < 0.78
+                ? 'rock_smallA'
+                : v < 0.86
+                  ? 'flower_redA'
+                  : '';
+    if (!name) return;
+    const front = this.lv && y >= this.lv.H;
+    if (front && name.startsWith('tree')) return;
+    const scale = name.startsWith('tree') ? 0.9 + r() * 0.5 : 1.3 + r() * 0.6;
+    const o = fit(await instance(name), {});
+    o.scale.setScalar(scale);
+    o.position.set(px, -0.06, pz);
+    o.rotation.y = r() * Math.PI * 2;
+    this.board.add(o);
+  }
+
+  private walkable(x: number, y: number) {
+    const lv = this.lv;
+    if (!lv || x < 0 || y < 0 || x >= lv.W || y >= lv.H) return false;
+    return !isBlocked(lv.tile(x, y));
+  }
+
+  private async addTile(
+    x: number,
+    y: number,
+    t: string,
+    lv: Level,
+    r: () => number
+  ) {
+    const px = this.wx(x);
+    const pz = this.wz(y);
+    if (t === '#') return this.addHouse(px, pz, r);
+    if (t === 'H') return this.addHome(x, y, px, pz, lv);
+    if (t === 'M') return this.addMud(px, pz, r);
+    if (t === 'K') return this.addBird(x, y, px, pz, lv);
+    const c = clearance(t);
+    if (c !== null) return this.addGate(x, y, px, pz, t, c);
+    const it = lv.itemAt.get(`${x},${y}`);
+    if (it) {
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.4, 0.05, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe8d3a2, roughness: 1 })
+      );
+      pedestal.position.set(px, 0.025, pz);
+      pedestal.receiveShadow = true;
+      this.board.add(pedestal);
+      const g = new THREE.Group();
+      const obj = await itemObject(it.id, SLOT * 1.15);
+      obj.userData.mats = ownMaterials(obj);
+      g.add(obj);
+      g.position.set(px, 0.05, pz);
+      g.scale.setScalar(BOARD_ITEM_SCALE);
+      g.userData.spin = r() * Math.PI * 2;
+      const coin = labelSprite(String(lv.value(it.id)), 0.24, {
+        bg: '#FFC94A',
+        round: true,
+        font: 70,
+      });
+      coin.position.set(0, SLOT * 1.15 * 1.25 + 0.2, 0);
+      g.add(coin);
+      g.userData.coin = coin;
+      if (lv.spec.rules.gooseOnTop && it.id !== 'goose') {
+        const tag = labelSprite('honk!', 0.2, { bg: '#FFF6E5', font: 56 });
+        tag.position.set(0.25, SLOT * 1.15 * 1.25 + 0.42, 0);
+        tag.visible = false;
+        g.add(tag);
+        this.honkTags.set(it.bit, tag);
+      }
+      this.board.add(g);
+      this.itemObjs.set(it.bit, g);
+      this.bobbers.push({ o: g, base: 0.05, phase: r() * 6 });
+      return;
+    }
+    if (t === '.' && r() < 0.18) {
+      const o = fit(
+        await instance(r() < 0.5 ? 'flower_purpleA' : 'rock_smallFlatA'),
+        {}
+      );
+      o.position.set(
+        px + (r() < 0.5 ? -0.36 : 0.36),
+        0,
+        pz + (r() < 0.5 ? -0.36 : 0.36)
+      );
+      this.board.add(o);
+    }
+  }
+
+  private async addHouse(px: number, pz: number, r: () => number) {
+    const house = new THREE.Group();
+    const wallName = r() < 0.5 ? 'town-wall-wood' : 'town-wall';
+    const walls = await Promise.all([0, 1, 2, 3].map(() => instance(wallName)));
+    walls.forEach((w, i) => {
+      w.rotation.y = (i * Math.PI) / 2;
+      house.add(w);
+    });
+    const roof = await instance(
+      r() < 0.6 ? 'town-roof-gable' : 'town-roof-point'
+    );
+    roof.position.y = 1;
+    if (r() < 0.5) roof.rotation.y = Math.PI / 2;
+    house.add(roof);
+    if (r() < 0.6) {
+      const ch = await instance('town-chimney');
+      ch.position.set(-0.55, 0.9, 0);
+      ch.scale.setScalar(0.8);
+      house.add(ch);
+    }
+    house.scale.setScalar(0.82);
+    house.position.set(px, 0, pz);
+    house.rotation.y = Math.floor(r() * 4) * (Math.PI / 2);
+    this.board.add(house);
+    if (r() < 0.5) {
+      const b = fit(await instance('plant_bushSmall'), {});
+      b.scale.setScalar(1.4);
+      b.position.set(px + 0.38, 0, pz + 0.42);
+      this.board.add(b);
+    }
+  }
+
+  private async addHome(
+    x: number,
+    y: number,
+    px: number,
+    pz: number,
+    lv: Level
+  ) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.3, 0.44, 32),
+      new THREE.MeshStandardMaterial({
+        color: 0xffc94a,
+        roughness: 0.8,
+        side: THREE.DoubleSide,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(px, 0.012, pz);
+    this.board.add(ring);
+    const hay = new THREE.Mesh(
+      new THREE.CircleGeometry(0.29, 24),
+      new THREE.MeshStandardMaterial({ color: 0xe8d3a2, roughness: 1 })
+    );
+    hay.rotation.x = -Math.PI / 2;
+    hay.position.set(px, 0.01, pz);
+    this.board.add(hay);
+    // barn sits just outside the board on the nearest edge
+    const sides: [number, number][] = [
+      [0, 1],
+      [0, -1],
+      [-1, 0],
+      [1, 0],
+    ];
+    const edge = sides.find(([dx, dy]) => {
+      const nx = x + dx;
+      const ny = y + dy;
+      return nx < 0 || ny < 0 || nx >= lv.W || ny >= lv.H;
+    }) ?? [0, 1];
+    const [ex, ey] = edge;
+    const barn = new THREE.Group();
+    const walls = await Promise.all(
+      [0, 1, 2, 3].map(() => instance('town-wall-wood'))
+    );
+    walls.forEach((w, i) => {
+      w.rotation.y = (i * Math.PI) / 2;
+      barn.add(w);
+    });
+    const roof = await instance('town-roof-high-gable');
+    roof.position.y = 1;
+    barn.add(roof);
+    barn.scale.setScalar(0.62);
+    const bx = px + ex * 1.05;
+    const bz = pz + ey * 1.05;
+    if (ey === 1) {
+      // the front edge faces the camera; put the barn beside home instead of hiding the board
+      barn.position.set(px + (x === 0 ? -1.05 : 1.05), -0.06, pz);
+    } else barn.position.set(bx, -0.06, bz);
+    this.board.add(barn);
+    const farmer = await skinnedInstance('farmer');
+    const f = fit(farmer.root, { height: 0.8 });
+    f.position.copy(barn.position).add(new THREE.Vector3(0.3, 0, 0.42));
+    f.lookAt(px, 0, pz + 0.5);
+    this.board.add(f);
+    const mixer = new THREE.AnimationMixer(farmer.root);
+    const idle =
+      farmer.animations.find((a) => a.name.endsWith('|Idle_Neutral')) ??
+      farmer.animations[0];
+    if (idle) mixer.clipAction(idle).play();
+    this.mixers.push(mixer);
+    this.board.userData.farmer = { obj: f, mixer, clips: farmer.animations };
+    const sign = labelSprite('HOME', 0.2, { bg: '#FFF6E5', font: 54 });
+    sign.position.set(px, 0.95, pz - 0.38);
+    this.board.add(sign);
+  }
+
+  private async addMud(px: number, pz: number, r: () => number) {
+    const g = new THREE.Group();
+    const shape = new THREE.Mesh(
+      new THREE.CircleGeometry(0.44, 18),
+      new THREE.MeshStandardMaterial({ color: C.mud, roughness: 0.6 })
+    );
+    shape.rotation.x = -Math.PI / 2;
+    shape.scale.set(1, 0.85 + r() * 0.15, 1);
+    shape.position.y = 0.012;
+    shape.receiveShadow = true;
+    g.add(shape);
+    for (let i = 0; i < 4; i++) {
+      const blob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07 + r() * 0.06, 10, 6),
+        new THREE.MeshStandardMaterial({ color: C.mudDark, roughness: 0.4 })
+      );
+      blob.scale.y = 0.35;
+      blob.position.set((r() - 0.5) * 0.55, 0.02, (r() - 0.5) * 0.55);
+      g.add(blob);
+    }
+    const lbl = labelSprite('×2', 0.2, { bg: '#FFF6E5', font: 60 });
+    lbl.position.set(0.28, 0.22, 0.28);
+    g.add(lbl);
+    g.position.set(px, 0, pz);
+    this.board.add(g);
+  }
+
+  private async addBird(
+    x: number,
+    y: number,
+    px: number,
+    pz: number,
+    lv: Level
+  ) {
+    const stump = fit(await instance('stump_round'), {});
+    stump.scale.setScalar(1.3);
+    stump.position.set(px, 0, pz - 0.18);
+    this.board.add(stump);
+    const bird = await skinnedInstance('pigeon');
+    const g = fit(bird.root, { height: 0.34 });
+    g.position.set(px, 0.27, pz - 0.18);
+    g.rotation.y = 0.4;
+    const mixer = new THREE.AnimationMixer(bird.root);
+    const idle = bird.animations.find((a) => a.name.endsWith('|Idle'));
+    if (idle) mixer.clipAction(idle).play();
+    this.mixers.push(mixer);
+    g.userData.clips = bird.animations;
+    g.userData.home = g.position.clone();
+    this.board.add(g);
+    const b = lv.birdAt.get(`${x},${y}`);
+    if (b !== undefined) this.birdObjs.set(b, { g, mixer });
+  }
+
+  private async addGate(
+    x: number,
+    y: number,
+    px: number,
+    pz: number,
+    t: string,
+    c: number
+  ) {
+    const bridge = t.startsWith('B');
+    const travelX =
+      this.walkable(x - 1, y) &&
+      this.walkable(x + 1, y) &&
+      !(this.walkable(x, y - 1) && this.walkable(x, y + 1));
+    const g = new THREE.Group();
+    if (bridge) {
+      const deck = fit(await instance('bridge_wood'), { width: 1.04 });
+      deck.position.y = WATER_Y - 0.02;
+      deck.scale.y *= 0.9;
+      if (!travelX) deck.rotation.y = Math.PI / 2;
+      g.add(deck);
+    } else {
+      const path = new THREE.Mesh(
+        new THREE.CircleGeometry(0.42, 20),
+        new THREE.MeshStandardMaterial({ color: 0xe8d3a2, roughness: 1 })
+      );
+      path.rotation.x = -Math.PI / 2;
+      path.position.y = 0.01;
+      g.add(path);
+    }
+    const beamY = this.back + c * SLOT + (bridge ? 0 : 0);
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: bridge ? C.wood : 0x6d4a2e,
+      roughness: 0.9,
+    });
+    const postGeo = new THREE.BoxGeometry(0.1, beamY + 0.12, 0.1);
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(
+        s * 0.47,
+        (beamY + 0.12) / 2 + (bridge ? WATER_Y + 0.08 : 0),
+        0
+      );
+      post.castShadow = true;
+      g.add(post);
+    }
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(1.08, 0.12, 0.16),
+      woodMat
+    );
+    beam.position.set(0, beamY + 0.06, 0);
+    beam.castShadow = true;
+    g.add(beam);
+    g.userData.beam = beam;
+    if (!bridge) {
+      const leaves = fit(await instance('plant_bush'), {});
+      leaves.scale.set(2.2, 1.2, 1.6);
+      leaves.position.set(0.15, beamY + 0.1, 0);
+      g.add(leaves);
+      const trunk = fit(await instance('tree_oak'), {});
+      trunk.scale.setScalar(1.2);
+      trunk.position.set(0.62, 0, -0.1);
+      g.add(trunk);
+    }
+    const sign = labelSprite(`fits ${c}`, 0.2, { bg: '#FFF6E5', font: 54 });
+    sign.position.set(0, beamY + 0.32, 0);
+    g.add(sign);
+    this.gateSigns.set(`${x},${y}`, sign);
+    g.position.set(px, 0, pz);
+    if (travelX) g.rotation.y = Math.PI / 2;
+    this.board.add(g);
+  }
+
+  private async buildDonkey() {
+    this.donkey.clear();
+    const d = await skinnedInstance('donkey');
+    const coat: Record<string, number> = {
+      Main: 0x9a8574,
+      Main_Light: 0xeadfce,
+      Main_Dark: 0x5a4334,
+      Hair: 0x4a3426,
+      Muzzle: 0xd8c2ad,
+      Hooves: 0x3b2f2a,
+    };
+    d.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      const mats = list.map((m) => {
+        const c = m.clone();
+        const hex = coat[c.name];
+        if (hex !== undefined && c instanceof THREE.MeshStandardMaterial) {
+          c.color.setHex(hex);
+          c.roughness = 0.85;
+        }
+        return c;
+      });
+      o.material = Array.isArray(o.material) ? mats : (mats[0] ?? o.material);
+    });
+    const f = fit(d.root, { depth: 0.95 });
+    const size = f.userData.size;
+    const h = size instanceof THREE.Vector3 ? size.y : 0.7;
+    this.back = h * 0.62;
+    this.donkey.add(f);
+    const blanket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34, 0.03, 0.3),
+      new THREE.MeshStandardMaterial({ color: 0xd9534f, roughness: 0.9 })
+    );
+    blanket.position.set(0, this.back - 0.01, -0.02);
+    blanket.castShadow = true;
+    this.donkey.add(blanket);
+    this.donkeyMixer = new THREE.AnimationMixer(d.root);
+    this.donkeyActions.clear();
+    for (const clip of d.animations) {
+      if (clip.name.includes('|')) continue;
+      this.donkeyActions.set(clip.name, this.donkeyMixer.clipAction(clip));
+    }
+    this.playAnim('Idle');
+  }
+
+  private playAnim(name: string, once = false, fade = 0.15) {
+    const a = this.donkeyActions.get(name);
+    if (!a || a === this.currentAction) return;
+    a.reset();
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    a.clampWhenFinished = once;
+    a.fadeIn(fade).play();
+    this.currentAction?.fadeOut(fade);
+    this.currentAction = a;
+  }
+
+  // ---------- state sync ----------
+  async snap(s: State) {
+    const lv = this.lv;
+    if (!lv) return;
+    this.tweens.finishAll();
+    this.donkey.position.set(this.wx(s.x), 0, this.wz(s.y));
+    for (const [bit, g] of this.itemObjs) {
+      const here = ((s.itemsLeft >> bit) & 1) === 1;
+      g.visible = here;
+      g.scale.setScalar(1);
+    }
+    for (const [b, o] of this.birdObjs) {
+      o.g.visible = ((s.birdsLeft >> b) & 1) === 1;
+      const home = o.g.userData.home;
+      if (home instanceof THREE.Vector3) o.g.position.copy(home);
+    }
+    await this.rebuildStack(s.stack);
+    this.playAnim(s.over === 'sunset' ? 'Idle_Headlow' : 'Idle');
+    this.updateHints(s);
+  }
+
+  private async rebuildStack(stack: readonly string[]) {
+    this.stackRoot.clear();
+    this.stackObjs = await Promise.all(
+      stack.map((id) => this.makeStackItem(id))
+    );
+    this.stackObjs.forEach((o) => this.stackRoot.add(o));
+    this.layoutStack();
+    this.stackPeak = Math.max(this.stackPeak, stack.length);
+  }
+
+  private async makeStackItem(id: string): Promise<THREE.Group> {
+    const g = new THREE.Group();
+    const obj = await itemObject(id, SLOT * 0.92);
+    const mats = ownMaterials(obj);
+    const size = obj.userData.size;
+    const h = size instanceof THREE.Vector3 ? size.y : SLOT;
+    if (h < SLOT * 0.75) {
+      // flat items ride on a little crate so every slot is the same height
+      const crate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, SLOT - h, 0.26),
+        new THREE.MeshStandardMaterial({ color: 0xc89462, roughness: 0.9 })
+      );
+      crate.position.y = (SLOT - h) / 2;
+      crate.castShadow = true;
+      g.add(crate);
+      obj.position.y = SLOT - h;
+    }
+    g.add(obj);
+    g.userData.id = id;
+    g.userData.mats = mats;
+    let seed = 0;
+    for (const ch of id) seed = seed * 31 + ch.charCodeAt(0);
+    g.userData.jx = ((seed % 7) - 3) * 0.008;
+    g.userData.tilt = (((seed >> 3) % 9) - 4) * 0.012;
+    return g;
+  }
+
+  private layoutStack() {
+    this.stackObjs.forEach((o, i) => {
+      const jx = typeof o.userData.jx === 'number' ? o.userData.jx : 0;
+      const tilt = typeof o.userData.tilt === 'number' ? o.userData.tilt : 0;
+      const sway = this.lean * (i + 1);
+      o.position.set(
+        jx + Math.sin(sway) * SLOT * i * 0.5,
+        this.back + i * SLOT,
+        0
+      );
+      o.rotation.set(0, tilt * 4, tilt + sway * 0.6);
+    });
+  }
+
+  private stackTopY() {
+    return this.back + this.stackObjs.length * SLOT;
+  }
+
+  /** Red outline on items a neighbouring clearance would knock off, honk tags on Goose Day. */
+  updateHints(s: State) {
+    const lv = this.lv;
+    if (!lv) return;
+    this.danger.clear();
+    for (const sign of this.gateSigns.values())
+      sign.material.color.set(0xffffff);
+    for (const d of Object.keys(DIRS)) {
+      const v =
+        d === 'U' || d === 'D' || d === 'L' || d === 'R' ? DIRS[d] : null;
+      if (!v) continue;
+      const nx = s.x + v[0];
+      const ny = s.y + v[1];
+      if (nx < 0 || ny < 0 || nx >= lv.W || ny >= lv.H) continue;
+      const c = clearance(lv.tile(nx, ny));
+      if (c !== null && s.stack.length > c && !s.over) {
+        for (let i = c; i < s.stack.length; i++) this.danger.add(i);
+        this.gateSigns.get(`${nx},${ny}`)?.material.color.set(0xff8a8a);
+      }
+    }
+    const gooseTop =
+      lv.spec.rules.gooseOnTop && s.stack[s.stack.length - 1] === 'goose';
+    for (const [bit, tag] of this.honkTags)
+      tag.visible = gooseTop && ((s.itemsLeft >> bit) & 1) === 1;
+  }
+
+  // ---------- animation of one step ----------
+  async play(prev: State, res: StepResult): Promise<void> {
+    const lv = this.lv;
+    if (!lv) return;
+    this.tweens.finishAll();
+    const s = res.state;
+    const from = new THREE.Vector3(this.wx(prev.x), 0, this.wz(prev.y));
+    const to = new THREE.Vector3(this.wx(s.x), 0, this.wz(s.y));
+    const mud = res.events.some((e) => e.t === 'mud');
+    const dur = mud ? 260 : 150;
+    const dx = s.x - prev.x;
+    const dz = s.y - prev.y;
+    const targetYaw = Math.atan2(dx, dz);
+    const startYaw = this.donkey.rotation.y;
+    let dy = targetYaw - startYaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    this.playAnim('Walk', false, 0.08);
+    sfx.step();
+    this.puff(from, 0xf3ead8, 4);
+    this.leanVel -= 2.2;
+    const bonk = res.events.find((e) => e.t === 'bonk');
+    const hop = this.tweens.add(dur, (t) => {
+      this.donkey.position.lerpVectors(from, to, t);
+      this.donkey.position.y =
+        Math.sin(t * Math.PI) * (mud ? 0.03 : 0.08) - (mud ? t * 0.03 : 0);
+      this.donkey.rotation.y = startYaw + dy * Math.min(1, t * 2);
+    });
+    if (bonk && bonk.t === 'bonk') {
+      await this.tweens.wait(dur * 0.45);
+      await this.knockOff(
+        bonk.clearance,
+        to,
+        lv.tile(s.x, s.y).startsWith('B')
+      );
+    }
+    await hop;
+    if (mud) {
+      sfx.mud();
+      this.puff(to, C.mudDark, 8, 0.6);
+    }
+    for (const e of res.events) {
+      if (e.t === 'bird') await this.birdSteal(e.bird);
+      else if (e.t === 'pick') await this.pickup(prev, s, e.item);
+      else if (e.t === 'honk') await this.honk(s);
+    }
+    this.stackPeak = Math.max(this.stackPeak, s.stack.length);
+    const home = res.events.find((e) => e.t === 'home');
+    if (home) {
+      this.playAnim('Jump_toIdle', true);
+      sfx.home();
+      buzz([20, 40, 20]);
+      await this.celebrate();
+    } else if (s.over === 'sunset') {
+      this.playAnim('Idle_Headlow');
+      sfx.sunset();
+    } else this.playAnim('Idle', false, 0.2);
+    this.updateHints(s);
+  }
+
+  bump(d: Dir) {
+    const [dx, dz] = DIRS[d];
+    const base = this.donkey.position.clone();
+    sfx.thunk();
+    void this.tweens.add(150, (t) => {
+      const k = Math.sin(t * Math.PI) * 0.12;
+      this.donkey.position.set(base.x + dx * k, base.y, base.z + dz * k);
+    });
+  }
+
+  private async knockOff(c: number, at: THREE.Vector3, overWater: boolean) {
+    const lost = this.stackObjs.splice(c);
+    if (!lost.length) return;
+    sfx.bonk();
+    buzz(30);
+    if (!reducedMotion()) this.shake = 0.12;
+    this.playAnim('Idle_HitReact_Left', true, 0.05);
+    const back = new THREE.Vector3()
+      .subVectors(this.donkey.position, at)
+      .normalize();
+    await Promise.all(
+      lost.map((o, i) => {
+        const start = new THREE.Vector3();
+        o.getWorldPosition(start);
+        this.stackRoot.remove(o);
+        this.scene.add(o);
+        o.position.copy(start);
+        const end = start
+          .clone()
+          .add(
+            new THREE.Vector3(
+              back.x * 0.9 + (i - 0.5) * 0.4,
+              0,
+              back.z * 0.9 + 0.5 + i * 0.2
+            )
+          );
+        end.y = overWater ? WATER_Y : 0;
+        const spin =
+          (Math.random() < 0.5 ? -1 : 1) *
+          (Math.PI * 2 + Math.random() * Math.PI * 2);
+        return this.tweens
+          .add(
+            620 + i * 80,
+            (t) => {
+              o.position.lerpVectors(start, end, t);
+              o.position.y += Math.sin(t * Math.PI) * 0.9;
+              o.rotation.z = spin * t;
+              o.rotation.x = spin * 0.4 * t;
+              if (t > 0.85) o.scale.setScalar(Math.max(0.01, (1 - t) / 0.15));
+            },
+            ease.linear
+          )
+          .then(() => {
+            this.scene.remove(o);
+            if (overWater) {
+              sfx.splash();
+              this.puff(end, 0xdff4ff, 10, 0.9);
+            } else this.puff(end, 0xf3ead8, 6);
+          });
+      })
+    );
+  }
+
+  private async pickup(prev: State, s: State, id: string) {
+    const lv = this.lv;
+    if (!lv) return;
+    const it = lv.itemAt.get(`${s.x},${s.y}`);
+    const tileObj = it ? this.itemObjs.get(it.bit) : undefined;
+    if (tileObj) tileObj.visible = false;
+    void prev;
+    const obj = await this.makeStackItem(id);
+    const idx = this.stackObjs.length;
+    this.stackObjs.push(obj);
+    this.stackRoot.add(obj);
+    sfx.pickup(idx);
+    buzz(10);
+    const startY = 0.1;
+    const endY = this.back + idx * SLOT;
+    this.floatText(
+      `+${lv.value(id)}`,
+      new THREE.Vector3(
+        this.donkey.position.x,
+        endY + 0.5,
+        this.donkey.position.z
+      )
+    );
+    await this.tweens.add(220, (t) => {
+      obj.position.y =
+        startY + (endY - startY) * t + Math.sin(t * Math.PI) * 0.35;
+      obj.scale.setScalar(0.6 + 0.4 * t);
+    });
+    await this.tweens.add(140, (t) => {
+      const sq = Math.sin(t * Math.PI) * 0.18;
+      obj.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+    });
+    this.leanVel += 1.4;
+    this.frame();
+  }
+
+  private async honk(s: State) {
+    const lv = this.lv;
+    if (!lv) return;
+    const it = lv.itemAt.get(`${s.x},${s.y}`);
+    const tileObj = it ? this.itemObjs.get(it.bit) : undefined;
+    const goose = this.stackObjs[this.stackObjs.length - 1];
+    sfx.honk();
+    const bubble = labelSprite('HONK!', 0.3, { bg: '#FFFFFF', font: 64 });
+    bubble.position.set(
+      this.donkey.position.x + 0.3,
+      this.stackTopY() + 0.35,
+      this.donkey.position.z
+    );
+    this.scene.add(bubble);
+    const gs = goose?.scale.clone() ?? new THREE.Vector3(1, 1, 1);
+    const neck = this.tweens.add(
+      500,
+      (t) => {
+        if (goose)
+          goose.scale.set(
+            gs.x,
+            gs.y * (1 + Math.sin(t * Math.PI) * 0.35),
+            gs.z
+          );
+        bubble.scale.multiplyScalar(1);
+      },
+      ease.linear
+    );
+    if (tileObj && it) {
+      const start = tileObj.position.clone();
+      const end = start.clone().add(new THREE.Vector3(0.8, 0, 0.9));
+      await this.tweens.add(
+        520,
+        (t) => {
+          tileObj.position.lerpVectors(start, end, t);
+          tileObj.position.y = start.y + Math.sin(t * Math.PI) * 1.0;
+          tileObj.rotation.z = t * Math.PI * 3;
+          if (t > 0.8) tileObj.scale.setScalar(Math.max(0.01, (1 - t) / 0.2));
+        },
+        ease.linear
+      );
+      tileObj.visible = false;
+      tileObj.position.copy(start);
+      tileObj.rotation.z = 0;
+      tileObj.scale.setScalar(1);
+    }
+    await neck;
+    this.scene.remove(bubble);
+    disposeSprite(bubble);
+  }
+
+  private async birdSteal(b: number) {
+    const bird = this.birdObjs.get(b);
+    const top = this.stackObjs.pop();
+    if (!bird) return;
+    sfx.bird();
+    const clips = bird.g.userData.clips;
+    if (Array.isArray(clips)) {
+      const jump = clips.find(
+        (c) => c instanceof THREE.AnimationClip && c.name.endsWith('|Jump')
+      );
+      if (jump instanceof THREE.AnimationClip && bird.mixer) {
+        bird.mixer.stopAllAction();
+        bird.mixer.clipAction(jump).play();
+      }
+    }
+    const start = bird.g.position.clone();
+    const grab = new THREE.Vector3(
+      this.donkey.position.x,
+      this.stackTopY() + 0.25,
+      this.donkey.position.z
+    );
+    await this.tweens.add(300, (t) => {
+      bird.g.position.lerpVectors(start, grab, t);
+      bird.g.position.y += Math.sin(t * Math.PI) * 0.4;
+    });
+    let topStart = new THREE.Vector3();
+    if (top) {
+      top.getWorldPosition(topStart);
+      this.stackRoot.remove(top);
+      this.scene.add(top);
+      top.position.copy(topStart);
+    }
+    const away = grab.clone().add(new THREE.Vector3(4, 3, -4));
+    await this.tweens.add(
+      700,
+      (t) => {
+        bird.g.position.lerpVectors(grab, away, t);
+        if (top)
+          top.position
+            .copy(bird.g.position)
+            .add(new THREE.Vector3(0, -0.28, 0));
+      },
+      ease.inOutQuad
+    );
+    bird.g.visible = false;
+    if (top) this.scene.remove(top);
+    topStart = new THREE.Vector3();
+    void topStart;
+  }
+
+  private async celebrate() {
+    const lv = this.lv;
+    for (let i = 0; i < this.stackObjs.length; i++) {
+      const o = this.stackObjs[i];
+      if (!o) continue;
+      const y0 = o.position.y;
+      void this.tweens.add(
+        260,
+        (t) => {
+          o.position.y = y0 + Math.sin(t * Math.PI) * 0.15;
+        },
+        ease.linear,
+        i * 60
+      );
+    }
+    const farmer = this.board.userData.farmer;
+    if (
+      farmer &&
+      typeof farmer === 'object' &&
+      'mixer' in farmer &&
+      farmer.mixer instanceof THREE.AnimationMixer &&
+      Array.isArray(farmer.clips)
+    ) {
+      const wave = farmer.clips.find(
+        (c: unknown) =>
+          c instanceof THREE.AnimationClip && c.name.endsWith('|Wave')
+      );
+      if (wave instanceof THREE.AnimationClip) {
+        farmer.mixer.stopAllAction();
+        farmer.mixer.clipAction(wave).play();
+      }
+    }
+    if (lv && !reducedMotion())
+      this.confetti(this.donkey.position.clone().setY(this.stackTopY()));
+    await this.tweens.wait(500);
+  }
+
+  // ---------- effects ----------
+  private puff(at: THREE.Vector3, color: number, n: number, spread = 0.35) {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05 + Math.random() * 0.04, 6, 4),
+        new THREE.MeshStandardMaterial({
+          color,
+          transparent: true,
+          opacity: 0.9,
+          roughness: 1,
+        })
+      );
+      m.position.copy(at).add(new THREE.Vector3(0, 0.05, 0));
+      const a = Math.random() * Math.PI * 2;
+      this.particles.push({
+        mesh: m,
+        vel: new THREE.Vector3(
+          Math.cos(a) * spread,
+          0.6 + Math.random() * 0.6,
+          Math.sin(a) * spread
+        ),
+        life: 0,
+        max: 0.5 + Math.random() * 0.2,
+        spin: new THREE.Vector3(),
+        gravity: 2.5,
+        fade: true,
+      });
+      this.scene.add(m);
+    }
+  }
+
+  private confetti(at: THREE.Vector3) {
+    const colors = [0xffc94a, 0xd9534f, 0x6ec3e6, 0x9ccb5b, 0xff9f1c, 0xffffff];
+    for (let i = 0; i < 60; i++) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.06, 0.1),
+        new THREE.MeshStandardMaterial({
+          color: colors[i % colors.length] ?? 0xffffff,
+          side: THREE.DoubleSide,
+          transparent: true,
+        })
+      );
+      m.position.copy(at);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.8 + Math.random() * 1.6;
+      this.particles.push({
+        mesh: m,
+        vel: new THREE.Vector3(
+          Math.cos(a) * sp,
+          2.4 + Math.random() * 2,
+          Math.sin(a) * sp
+        ),
+        life: 0,
+        max: 1.8 + Math.random() * 0.8,
+        spin: new THREE.Vector3(
+          Math.random() * 10,
+          Math.random() * 10,
+          Math.random() * 10
+        ),
+        gravity: 3.2,
+        fade: true,
+      });
+      this.scene.add(m);
+    }
+  }
+
+  private floatText(text: string, at: THREE.Vector3) {
+    const s = labelSprite(text, 0.32, { fg: '#FFC94A', font: 80 });
+    s.position.copy(at);
+    this.scene.add(s);
+    const y0 = at.y;
+    void this.tweens
+      .add(700, (t) => {
+        s.position.y = y0 + t * 0.45;
+        s.material.opacity = 1 - Math.max(0, t - 0.5) * 2;
+      })
+      .then(() => {
+        this.scene.remove(s);
+        disposeSprite(s);
+      });
+  }
+
+  /** 1 = full daylight, 0 = sunset. */
+  setDaylight(f: number) {
+    const day = new THREE.Color(0xfff0d0);
+    const dusk = new THREE.Color(0xff9a5a);
+    const night = new THREE.Color(0x7c86c8);
+    const c =
+      f > 0.25
+        ? day.clone().lerp(dusk, (1 - f) * 0.45)
+        : dusk.clone().lerp(night, (1 - f / 0.25) * 0.6);
+    this.sun.color.copy(c);
+    this.sun.intensity = 1.8 + f * 0.6;
+    this.hemi.intensity = 1.15 + f * 0.45;
+    const a = f * Math.PI * 0.5 + Math.PI * 0.25;
+    this.sun.position.set(-Math.cos(a) * 6, 9 + Math.sin(a) * 3, 6);
+  }
+
+  // ---------- loop ----------
+  private loop = () => {
+    if (this.disposed) return;
+    this.raf = requestAnimationFrame(this.loop);
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const now = performance.now();
+    const time = now / 1000;
+    this.tweens.update(now);
+    this.donkeyMixer?.update(dt);
+    for (const m of this.mixers) m.update(dt);
+    for (const b of this.birdObjs.values()) b.mixer?.update(dt);
+    // stack spring
+    const still = reducedMotion();
+    const k = 180;
+    const damp = 12;
+    this.leanVel += (-k * this.lean - damp * this.leanVel) * dt;
+    this.lean += this.leanVel * dt * 0.06;
+    if (still) this.lean = 0;
+    else this.lean += Math.sin(time * 1.7) * 0.0004 * this.stackObjs.length;
+    this.stackRoot.position.copy(this.donkey.position);
+    this.stackRoot.rotation.y = this.donkey.rotation.y;
+    this.layoutStack();
+    const pulse = 0.35 + Math.sin(time * 9) * 0.3;
+    this.stackObjs.forEach((o, i) => {
+      const mats = o.userData.mats;
+      if (!Array.isArray(mats)) return;
+      const on = this.danger.has(i);
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.emissive.setHex(on ? C.danger : 0x000000);
+          m.emissiveIntensity = on ? pulse : 0;
+        }
+      }
+      if (on && !still) o.position.x += Math.sin(time * 40) * 0.01;
+    });
+    for (const w of this.water) {
+      const pos = w.geometry.attributes.position;
+      const base = w.userData.base;
+      if (!pos || !(base instanceof Float32Array)) continue;
+      for (let i = 0; i < pos.count; i++) {
+        const x = (base[i * 3] ?? 0) + w.position.x;
+        const z = (base[i * 3 + 2] ?? 0) + w.position.z;
+        pos.setY(
+          i,
+          Math.sin(time * 2 + x * 2.3 + z * 1.7) * 0.012 +
+            Math.cos(time * 1.3 + z * 3) * 0.008
+        );
+      }
+      pos.needsUpdate = true;
+      w.geometry.computeVertexNormals();
+    }
+    for (const b of this.bobbers) {
+      if (!still) b.o.position.y = b.base + Math.sin(time * 2 + b.phase) * 0.02;
+      if (typeof b.o.userData.spin === 'number')
+        b.o.rotation.y =
+          b.o.userData.spin + Math.sin(time * 0.8 + b.phase) * 0.35;
+    }
+    this.particles = this.particles.filter((p) => {
+      p.life += dt;
+      p.vel.y -= p.gravity * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += p.spin.x * dt;
+      p.mesh.rotation.y += p.spin.y * dt;
+      const mat = p.mesh.material;
+      if (p.fade && mat instanceof THREE.MeshStandardMaterial)
+        mat.opacity = Math.max(0, 1 - p.life / p.max);
+      if (p.life >= p.max) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        if (mat instanceof THREE.Material) mat.dispose();
+        return false;
+      }
+      return true;
+    });
+    const cam = this.camera.position;
+    const saved = cam.clone();
+    if (this.shake > 0) {
+      cam.x += (Math.random() - 0.5) * this.shake;
+      cam.y += (Math.random() - 0.5) * this.shake;
+      this.shake = Math.max(0, this.shake - dt * 1.2);
+    }
+    this.renderer.render(this.scene, this.camera);
+    cam.copy(saved);
+  };
+
+  refit() {
+    this.frame();
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.ro.disconnect();
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointerup', this.onUp);
+    this.canvas.removeEventListener('pointercancel', this.onCancel);
+    this.clearBoard();
+    this.renderer.dispose();
+  }
+}
