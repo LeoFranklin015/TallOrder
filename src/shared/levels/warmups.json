@@ -1,0 +1,58 @@
+[
+  {
+    "id": "wu1",
+    "title": "Warm-up 1",
+    "twist": null,
+    "rules": {
+      "gooseOnTop": false
+    },
+    "steps": 8,
+    "items": {
+      "cake": {
+        "value": 2
+      },
+      "pie": {
+        "value": 2
+      }
+    },
+    "map": ["H . cake . pie"],
+    "solution": {
+      "bestHaul": 4,
+      "daylightLeft": 0,
+      "bestScore": 400,
+      "referenceRoute": "RRRRLLLL",
+      "finalStack": ["cake", "pie"],
+      "distinctOutcomes": 3,
+      "outcomesWithin2": 2,
+      "uniqueBest": true
+    }
+  },
+  {
+    "id": "wu2",
+    "title": "Warm-up 2",
+    "twist": null,
+    "rules": {
+      "gooseOnTop": false
+    },
+    "steps": 8,
+    "items": {
+      "mayor": {
+        "value": 5
+      },
+      "boot": {
+        "value": 0
+      }
+    },
+    "map": [". mayor .", "~ B1 ~", ". . .", "boot H ."],
+    "solution": {
+      "bestHaul": 5,
+      "daylightLeft": 2,
+      "bestScore": 510,
+      "referenceRoute": "UUUDDD",
+      "finalStack": ["mayor"],
+      "distinctOutcomes": 4,
+      "outcomesWithin2": 2,
+      "uniqueBest": true
+    }
+  }
+]

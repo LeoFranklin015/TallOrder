@@ -1,0 +1,183 @@
+// Local-preview stand-in for the Devvit server. Only bundled with `--mode preview`.
+import type {
+  ArchiveResponse,
+  FinishRequest,
+  FinishResponse,
+  InitResponse,
+  LeaderboardResponse,
+  Result,
+} from '../../shared/api';
+import { Level, replay, starsFor, type LevelSpec } from '../../shared/engine';
+import {
+  absDay,
+  DAY_MS,
+  dateLabel,
+  farmerLine,
+  mondayOf,
+  postTitle,
+  twistFor,
+  weekdayOf,
+} from '../../shared/daily';
+import week1 from '../../shared/levels/week1.json';
+import warmups from '../../shared/levels/warmups.json';
+
+type Raw = (typeof week1)[number] | (typeof warmups)[number];
+const spec = (r: Raw): LevelSpec => {
+  const items: Record<string, { value: number }> = {};
+  for (const [k, v] of Object.entries(r.items))
+    if (v) items[k] = { value: v.value };
+  return {
+    id: r.id,
+    title: r.title,
+    twist: r.twist,
+    steps: r.steps,
+    items,
+    map: r.map,
+    rules: r.rules,
+  };
+};
+
+const params = new URLSearchParams(location.search);
+const today = absDay(Date.now()) + Number(params.get('shift') ?? 0);
+const LAUNCH = mondayOf(today);
+const raw = (abs: number) => week1[weekdayOf(abs)] ?? week1[0]!;
+let official: (Result & { farmer: string }) | null = null;
+const fakeTop = [
+  ['meadowlark', 1305],
+  ['crumbcart', 1300],
+  ['oatsy_mcgee', 1205],
+  ['bramblefoot', 1110],
+  ['pondhopper', 1005],
+] as const;
+
+export const mock = {
+  init: async (absIn?: number): Promise<InitResponse> => {
+    const abs = absIn ?? today;
+    const r = raw(abs);
+    const dayNo = abs - LAUNCH + 1;
+    return {
+      type: 'init',
+      day: {
+        abs,
+        dayNo,
+        title: postTitle(dayNo, abs),
+        dateLabel: dateLabel(abs),
+        twist: twistFor(abs),
+        level: spec(r),
+        isToday: abs === today,
+        todayPostId: null,
+        nextAt: (absDay(Date.now()) + 1) * DAY_MS,
+      },
+      stats: {
+        players: 1284,
+        perfect: 231,
+        bestScore: 1305,
+        bestUser: 'meadowlark',
+        topLost: { item: 'goose', pct: 41 },
+      },
+      you: {
+        loggedIn: params.get('anon') !== '1',
+        username: 'biscuit_fan',
+        seenTutorial: params.get('tut') !== '1',
+        official,
+        reveal: official
+          ? {
+              bestHaul: r.solution.bestHaul,
+              bestScore: r.solution.bestScore,
+              bestDaylight: r.solution.daylightLeft,
+              route: r.solution.referenceRoute,
+            }
+          : null,
+        rank: official ? 12 : null,
+        percentile: official ? 72 : null,
+        farmerLine: official?.farmer ?? null,
+        streak: { current: 4, best: 9 },
+      },
+      warmups: warmups.map(spec),
+    };
+  },
+  finish: async (req: FinishRequest): Promise<FinishResponse> => {
+    const r = raw(req.abs);
+    const res = replay(new Level(spec(r)), req.route);
+    if (!res.ok) throw new Error(res.error);
+    const stars = starsFor(res.haul, r.solution.bestHaul);
+    const crown = res.score >= r.solution.bestScore;
+    const farmer = farmerLine({
+      haul: res.haul,
+      bestHaul: r.solution.bestHaul,
+      daylight: res.daylight,
+      crown,
+      stack: res.stack,
+      lost: { bonk: 0, bird: 0, honk: 0 },
+    });
+    const result: Result = {
+      score: res.score,
+      haul: res.haul,
+      daylight: res.daylight,
+      stars,
+      crown,
+      stackSize: res.stack.length,
+      finishedAt: Date.now(),
+    };
+    const first = !official && req.abs === today;
+    if (first) official = { ...result, farmer };
+    await new Promise((ok) => setTimeout(ok, 250));
+    return {
+      type: 'finish',
+      official: first,
+      result: first || !official ? result : official,
+      reveal: {
+        bestHaul: r.solution.bestHaul,
+        bestScore: r.solution.bestScore,
+        bestDaylight: r.solution.daylightLeft,
+        route: r.solution.referenceRoute,
+      },
+      rank: 12,
+      percentile: 72,
+      farmerLine: farmer,
+      stats: {
+        players: 1285,
+        perfect: 231,
+        bestScore: 1305,
+        bestUser: 'meadowlark',
+        topLost: { item: 'goose', pct: 41 },
+      },
+      streak: { current: 5, best: 9 },
+    };
+  },
+  leaderboard: async (
+    scope: 'today' | 'week'
+  ): Promise<LeaderboardResponse> => ({
+    scope,
+    top: fakeTop.map(([u, s], i) => ({
+      rank: i + 1,
+      username: u,
+      avatar: null,
+      stars: scope === 'today' ? (i < 2 ? 3 : 2) : 0,
+      score: scope === 'today' ? s : s * 4 + i * 7,
+      you: false,
+    })),
+    you: official
+      ? {
+          rank: 12,
+          username: 'biscuit_fan',
+          avatar: null,
+          stars: official.stars,
+          score: official.score,
+          you: true,
+        }
+      : null,
+  }),
+  archive: async (): Promise<ArchiveResponse> => ({
+    days: Array.from({ length: Math.max(0, today - LAUNCH) }, (_, i) => {
+      const abs = today - 1 - i;
+      const dayNo = abs - LAUNCH + 1;
+      return {
+        abs,
+        dayNo,
+        title: postTitle(dayNo, abs),
+        stars: i % 2 ? 2 : null,
+      };
+    }),
+  }),
+};
