@@ -1,5 +1,6 @@
 import type { LevelSpec } from './engine';
 import type { TwistInfo } from './daily';
+import type { MapDraft } from './maps';
 
 export type Result = {
   score: number;
@@ -29,6 +30,9 @@ export type Stats = {
 export type Streak = { current: number; best: number };
 
 export type DayPayload = {
+  kind: 'daily' | 'map';
+  /** Community maps only: who made it. */
+  author: string | null;
   abs: number;
   dayNo: number;
   title: string;
@@ -100,3 +104,7 @@ export type ArchiveDay = {
 export type ArchiveResponse = { days: ArchiveDay[] };
 
 export type ErrorResponse = { status: 'error'; message: string };
+
+export type PublishMapRequest = MapDraft;
+export type PublishMapResponse =
+  { ok: true; postId: string; url: string } | { ok: false; error: string };

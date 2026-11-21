@@ -4,6 +4,8 @@ import type {
   FinishResponse,
   InitResponse,
   LeaderboardResponse,
+  PublishMapRequest,
+  PublishMapResponse,
   ShareResponse,
 } from '../../shared/api';
 
@@ -63,6 +65,10 @@ export const api = {
   tutorialSeen: async (): Promise<void> => {
     if (!LOCAL) await postJson('/api/tutorial-seen', {});
   },
+  publishMap: async (d: PublishMapRequest): Promise<PublishMapResponse> =>
+    LOCAL
+      ? (await import('./mock')).mock.publishMap(d)
+      : postJson('/api/maps', d),
   archive: async (): Promise<ArchiveResponse> =>
     LOCAL ? (await import('./mock')).mock.archive() : getJson('/api/archive'),
 };

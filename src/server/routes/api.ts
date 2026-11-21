@@ -7,17 +7,18 @@ import type {
   FinishResponse,
   InitResponse,
   LeaderboardResponse,
+  PublishMapResponse,
   ShareResponse,
 } from '../../shared/api';
-import { postTitle, shareText } from '../../shared/daily';
+import { mapShareText, postTitle, shareText } from '../../shared/daily';
 import {
+  dailyBoard,
   dayNoFor,
   dayPayload,
   finishRun,
   launchAbs,
   leaderboard,
   markTutorialSeen,
-  postAbs,
   rankOf,
   readRun,
   readStats,
@@ -26,30 +27,34 @@ import {
   todayAbs,
   tutorialSeen,
 } from '../core/game';
-import { levelFor, WARMUPS } from '../levels';
+import { currentBoard, mapPayload, publishMap } from '../core/maps';
+import { WARMUPS } from '../levels';
 
 export const api = new Hono();
 
 const fail = (message: string): ErrorResponse => ({ status: 'error', message });
 
-const parseAbs = (v: string | undefined, fallback: number): number => {
+const parseAbs = (v: string | undefined): number | undefined => {
   const n = Number(v);
-  return Number.isInteger(n) && n > 0 ? n : fallback;
+  return Number.isInteger(n) && n > 0 ? n : undefined;
 };
+
+const noStreak = { current: 0, best: 0 };
+const noRank = { rank: null, percentile: null };
 
 api.get('/init', async (c) => {
   try {
-    const today = todayAbs();
-    const abs = Math.min(parseAbs(c.req.query('abs'), await postAbs()), today);
+    const board = await currentBoard(parseAbs(c.req.query('abs')));
     const { userId, username } = context;
-    const [day, stats] = await Promise.all([dayPayload(abs), readStats(abs)]);
-    const run = userId ? await readRun(abs, userId) : null;
+    const [day, stats] = await Promise.all([
+      board.map ? mapPayload(board) : dayPayload(board.abs),
+      readStats(board.key),
+    ]);
+    const run = userId ? await readRun(board.key, userId) : null;
     const [streak, seen, rank] = await Promise.all([
-      userId ? readStreak(userId) : Promise.resolve({ current: 0, best: 0 }),
+      userId ? readStreak(userId) : Promise.resolve(noStreak),
       userId ? tutorialSeen(userId) : Promise.resolve(false),
-      run && username
-        ? rankOf(abs, username)
-        : Promise.resolve({ rank: null, percentile: null }),
+      run && username ? rankOf(board.key, username) : Promise.resolve(noRank),
     ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -70,7 +75,7 @@ api.get('/init', async (c) => {
               finishedAt: run.finishedAt,
             }
           : null,
-        reveal: run ? revealOf(levelFor(abs)) : null,
+        reveal: run ? revealOf(board.entry) : null,
         rank: rank.rank,
         percentile: rank.percentile,
         farmerLine: run?.farmer ?? null,
@@ -93,18 +98,19 @@ api.post('/finish', async (c) => {
   }
   if (typeof body.route !== 'string' || typeof body.abs !== 'number')
     return c.json(fail('bad request'), 400);
-  const today = todayAbs();
-  if (body.abs > today || body.abs < (await launchAbs()) - 7)
-    return c.json(fail('That map is not available.'), 400);
+  let board = await currentBoard();
+  if (!board.map) {
+    if (body.abs > todayAbs() || body.abs < (await launchAbs()) - 7)
+      return c.json(fail('That map is not available.'), 400);
+    board = dailyBoard(body.abs);
+  }
   const { userId, username } = context;
-  const out = await finishRun(body.abs, body.route, userId, username);
+  const out = await finishRun(board, body.route, userId, username);
   if (!out.ok) return c.json(fail(out.error), 400);
   const [stats, streak, rank] = await Promise.all([
-    readStats(body.abs),
-    userId ? readStreak(userId) : Promise.resolve({ current: 0, best: 0 }),
-    username
-      ? rankOf(body.abs, username)
-      : Promise.resolve({ rank: null, percentile: null }),
+    readStats(board.key),
+    userId ? readStreak(userId) : Promise.resolve(noStreak),
+    username ? rankOf(board.key, username) : Promise.resolve(noRank),
   ]);
   return c.json<FinishResponse>({
     type: 'finish',
@@ -120,10 +126,13 @@ api.post('/finish', async (c) => {
 });
 
 api.get('/leaderboard', async (c) => {
-  const abs = parseAbs(c.req.query('day'), await postAbs());
+  const board = await currentBoard(parseAbs(c.req.query('day')));
   const scope = c.req.query('scope') === 'week' ? 'week' : 'today';
-  const lb = await leaderboard(abs, scope, context.username);
-  return c.json<LeaderboardResponse>({ scope, ...lb });
+  const lb = await leaderboard(board, scope, context.username);
+  return c.json<LeaderboardResponse>({
+    scope: board.map ? 'today' : scope,
+    ...lb,
+  });
 });
 
 api.post('/share', async (c) => {
@@ -133,23 +142,32 @@ api.post('/share', async (c) => {
       ok: false,
       error: 'Log in to post your result.',
     });
-  const abs = await postAbs();
-  const run = await readRun(abs, userId);
+  const board = await currentBoard();
+  const run = await readRun(board.key, userId);
   if (!run)
     return c.json<ShareResponse>({
       ok: false,
-      error: 'Finish today’s run first.',
+      error: 'Finish the run first.',
     });
-  const text = shareText({
-    dayNo: await dayNoFor(abs),
-    abs,
+  const common = {
     stars: run.stars,
     haul: run.haul,
-    bestHaul: levelFor(abs).best.haul,
+    bestHaul: board.entry.best.haul,
     daylight: run.daylight,
     stackSize: run.stackSize,
     crown: run.crown,
-  });
+  };
+  const text = board.map
+    ? mapShareText({
+        ...common,
+        name: board.map.name,
+        author: board.map.author,
+      })
+    : shareText({
+        ...common,
+        dayNo: await dayNoFor(board.abs),
+        abs: board.abs,
+      });
   try {
     const comment = await reddit.submitComment({
       id: postId,
@@ -190,4 +208,22 @@ api.get('/archive', async (c) => {
     });
   }
   return c.json<ArchiveResponse>({ days });
+});
+
+api.post('/maps', async (c) => {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json<PublishMapResponse>({ ok: false, error: 'bad request' }, 400);
+  }
+  try {
+    return c.json<PublishMapResponse>(await publishMap(body));
+  } catch (e) {
+    console.error('publish map failed', e);
+    return c.json<PublishMapResponse>({
+      ok: false,
+      error: 'Couldn’t post the map. Try again.',
+    });
+  }
 });

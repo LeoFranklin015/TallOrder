@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import * as THREE from 'three';
-import { fit, instance, itemObject } from './assets';
+import { fit, instance, itemObject, posedInstance } from './assets';
 
 export type ThumbKey = string;
 
@@ -10,8 +11,8 @@ const builders: Record<string, () => Promise<THREE.Object3D>> = {
   'twist:bird': async () => fit(await instance('pigeon'), { height: 1 }),
   'twist:stall': async () =>
     fit(await instance('town-stall-red'), { height: 1 }),
-  farmer: async () => fit(await instance('farmer'), { height: 1 }),
-  donkey: async () => fit(await instance('donkey'), { height: 1 }),
+  farmer: async () => fit(await posedInstance('farmer', 'Idle'), { height: 1 }),
+  donkey: async () => fit(await posedInstance('donkey', 'Idle'), { height: 1 }),
 };
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -44,10 +45,17 @@ export const thumb = async (key: ThumbKey, size = 128): Promise<string> => {
   sun.position.set(2, 4, 3);
   scene.add(sun);
   scene.add(obj);
-  const box = new THREE.Box3().setFromObject(obj);
+  obj.traverse((o) => (o.frustumCulled = false));
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj, true);
   const center = box.getCenter(new THREE.Vector3());
   const sz = box.getSize(new THREE.Vector3());
-  const radius = Math.max(sz.x, sz.y, sz.z) * 0.62;
+  let radius = Math.max(sz.x, sz.y, sz.z) * 0.62;
+  // portrait crop: head and shoulders
+  if (key === 'farmer') {
+    center.y = box.max.y - sz.y * 0.22;
+    radius = sz.y * 0.26;
+  }
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
   const dist = radius / Math.tan(THREE.MathUtils.degToRad(15));
   const dir = new THREE.Vector3(0.55, 0.55, 1).normalize();
@@ -80,4 +88,18 @@ export const thumbs = async (
     }
   }
   return out;
+};
+
+export const useThumb = (key: string, size = 160) => {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void thumb(key, size)
+      .then((u) => live && setUrl(u))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [key, size]);
+  return url;
 };

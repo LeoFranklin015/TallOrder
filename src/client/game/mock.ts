@@ -5,8 +5,11 @@ import type {
   FinishResponse,
   InitResponse,
   LeaderboardResponse,
+  PublishMapRequest,
+  PublishMapResponse,
   Result,
 } from '../../shared/api';
+import { checkDraft, type MapDraft } from '../../shared/maps';
 import { Level, replay, starsFor, type LevelSpec } from '../../shared/engine';
 import {
   absDay,
@@ -42,6 +45,33 @@ const today = absDay(Date.now()) + Number(params.get('shift') ?? 0);
 const LAUNCH = mondayOf(today);
 const raw = (abs: number) => week1[weekdayOf(abs)] ?? week1[0]!;
 let official: (Result & { farmer: string }) | null = null;
+
+// `?map=1` previews a community-map post
+const SAMPLE_MAP: MapDraft = {
+  name: 'Pie Bridge',
+  steps: 14,
+  gooseOnTop: false,
+  map: [
+    'cake . T2 . pie',
+    '. # . # .',
+    '~ B2 ~ B3 ~',
+    'cheese . . K fish',
+    'H . M . melon',
+  ],
+};
+const sample = checkDraft(SAMPLE_MAP, 'm7');
+const MAP_MODE = params.get('map') === '1' && sample.ok ? sample : null;
+const solutionOf = (abs: number) =>
+  MAP_MODE
+    ? {
+        bestHaul: MAP_MODE.best.haul,
+        bestScore: MAP_MODE.best.score,
+        daylightLeft: MAP_MODE.best.daylight,
+        referenceRoute: MAP_MODE.best.route,
+      }
+    : raw(abs).solution;
+const levelOf = (abs: number): LevelSpec =>
+  MAP_MODE ? MAP_MODE.spec : spec(raw(abs));
 const fakeTop = [
   ['meadowlark', 1305],
   ['crumbcart', 1300],
@@ -53,17 +83,25 @@ const fakeTop = [
 export const mock = {
   init: async (absIn?: number): Promise<InitResponse> => {
     const abs = absIn ?? today;
-    const r = raw(abs);
+    const r = { solution: solutionOf(abs) };
     const dayNo = abs - LAUNCH + 1;
     return {
       type: 'init',
       day: {
+        kind: MAP_MODE ? 'map' : 'daily',
+        author: MAP_MODE ? 'crumbcart' : null,
         abs,
-        dayNo,
-        title: postTitle(dayNo, abs),
-        dateLabel: dateLabel(abs),
-        twist: twistFor(abs),
-        level: spec(r),
+        dayNo: MAP_MODE ? 7 : dayNo,
+        title: MAP_MODE ? SAMPLE_MAP.name : postTitle(dayNo, abs),
+        dateLabel: MAP_MODE ? 'by u/crumbcart' : dateLabel(abs),
+        twist: MAP_MODE
+          ? {
+              name: 'Community map',
+              rule: 'Made by u/crumbcart. Watch for birds.',
+              icon: 'bird',
+            }
+          : twistFor(abs),
+        level: levelOf(abs),
         isToday: abs === today,
         todayPostId: null,
         nextAt: (absDay(Date.now()) + 1) * DAY_MS,
@@ -97,8 +135,8 @@ export const mock = {
     };
   },
   finish: async (req: FinishRequest): Promise<FinishResponse> => {
-    const r = raw(req.abs);
-    const res = replay(new Level(spec(r)), req.route);
+    const r = { solution: solutionOf(req.abs) };
+    const res = replay(new Level(levelOf(req.abs)), req.route);
     if (!res.ok) throw new Error(res.error);
     const stars = starsFor(res.haul, r.solution.bestHaul);
     const crown = res.score >= r.solution.bestScore;
@@ -168,6 +206,13 @@ export const mock = {
         }
       : null,
   }),
+  publishMap: async (d: PublishMapRequest): Promise<PublishMapResponse> => {
+    await new Promise((ok) => setTimeout(ok, 400));
+    const c = checkDraft(d);
+    return c.ok
+      ? { ok: true, postId: 't3_preview', url: '' }
+      : { ok: false, error: c.error };
+  },
   archive: async (): Promise<ArchiveResponse> => ({
     days: Array.from({ length: Math.max(0, today - LAUNCH) }, (_, i) => {
       const abs = today - 1 - i;
