@@ -6,7 +6,14 @@ import {
   itemName,
   dateLabel,
 } from '../../shared/daily';
-import { dayNoFor, keys, leaderboard, readStats, todayAbs } from './game';
+import {
+  dailyBoard,
+  dayNoFor,
+  keys,
+  leaderboard,
+  readStats,
+  todayAbs,
+} from './game';
 
 /** Creates the post for a calendar day once; later calls return the existing post id. */
 export const createDailyPost = async (
@@ -63,7 +70,7 @@ export const createDailyPost = async (
 export const yesterdayText = async (abs: number): Promise<string> => {
   const dayNo = await dayNoFor(abs);
   const [lb, stats] = await Promise.all([
-    leaderboard(abs, 'today', undefined),
+    leaderboard(dailyBoard(abs), 'today', undefined),
     readStats(abs),
   ]);
   const head = `**Yesterday's best haulers** (Tall Order #${dayNo} · ${twistFor(abs).name})`;

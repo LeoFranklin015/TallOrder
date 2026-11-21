@@ -32,15 +32,42 @@ const K = {
   launch: 'config:launch',
   day: (abs: number) => `day:${abs}`,
   post: (postId: string) => `post:${postId}`,
-  run: (abs: number, user: string) => `run:${abs}:${user}`,
-  lb: (abs: number) => `lb:${abs}`,
+  run: (board: BoardKey, user: string) => `run:${board}:${user}`,
+  lb: (board: BoardKey) => `lb:${board}`,
   lbw: (monday: number) => `lbw:${monday}`,
-  stats: (abs: number) => `stats:${abs}`,
-  hist: (abs: number) => `hist:${abs}`,
+  stats: (board: BoardKey) => `stats:${board}`,
+  hist: (board: BoardKey) => `hist:${board}`,
   streak: (user: string) => `streak:${user}`,
   tut: (user: string) => `tut:${user}`,
   ava: (name: string) => `ava:${name}`,
+  map: (id: string) => `map:${id}`,
+  mapSeq: 'maps:seq',
+  mapQuota: (user: string, abs: number) => `mapquota:${user}:${abs}`,
 };
+
+/** Daily boards are keyed by calendar day, community maps by `m<id>`. */
+type BoardKey = string | number;
+
+export type MapMeta = {
+  id: string;
+  name: string;
+  author: string;
+  postId: string | null;
+};
+
+export type Board = {
+  key: string;
+  abs: number;
+  entry: LevelEntry;
+  map: MapMeta | null;
+};
+
+export const dailyBoard = (abs: number): Board => ({
+  key: String(abs),
+  abs,
+  entry: levelFor(abs),
+  map: null,
+});
 
 export const launchAbs = async (): Promise<number> => {
   const v = await redis.get(K.launch);
@@ -71,6 +98,8 @@ export const dayPayload = async (abs: number): Promise<DayPayload> => {
   const today = todayAbs();
   const todayPostId = (await redis.hGet(K.day(today), 'postId')) ?? null;
   return {
+    kind: 'daily',
+    author: null,
     abs,
     dayNo,
     title: postTitle(dayNo, abs),
@@ -93,10 +122,10 @@ export const revealOf = (e: LevelEntry): Reveal => ({
 const num = (v: string | undefined): number => (v ? Number(v) : 0);
 
 export const readRun = async (
-  abs: number,
+  board: BoardKey,
   userId: string
 ): Promise<(Result & { route: string; farmer: string }) | null> => {
-  const h = await redis.hGetAll(K.run(abs, userId));
+  const h = await redis.hGetAll(K.run(board, userId));
   if (!h || !h.score) return null;
   const stars = num(h.stars);
   return {
@@ -117,10 +146,10 @@ export const readStreak = async (userId: string): Promise<Streak> => {
   return { current: num(h?.current), best: num(h?.best) };
 };
 
-export const readStats = async (abs: number): Promise<Stats> => {
+export const readStats = async (board: BoardKey): Promise<Stats> => {
   const [h, top] = await Promise.all([
-    redis.hGetAll(K.stats(abs)),
-    redis.zRange(K.lb(abs), 0, 0, { by: 'rank', reverse: true }),
+    redis.hGetAll(K.stats(board)),
+    redis.zRange(K.lb(board), 0, 0, { by: 'rank', reverse: true }),
   ]);
   const players = num(h?.players);
   let topLost: Stats['topLost'] = null;
@@ -145,12 +174,12 @@ export const readStats = async (abs: number): Promise<Stats> => {
 };
 
 export const rankOf = async (
-  abs: number,
+  board: BoardKey,
   username: string
 ): Promise<{ rank: number | null; percentile: number | null }> => {
   const [asc, n] = await Promise.all([
-    redis.zRank(K.lb(abs), username),
-    redis.zCard(K.lb(abs)),
+    redis.zRank(K.lb(board), username),
+    redis.zCard(K.lb(board)),
   ]);
   if (asc === undefined || n === 0) return { rank: null, percentile: null };
   return {
@@ -202,12 +231,13 @@ export type FinishOutcome =
     };
 
 export const finishRun = async (
-  abs: number,
+  board: Board,
   route: string,
   userId: string | undefined,
   username: string | undefined
 ): Promise<FinishOutcome> => {
-  const entry = levelFor(abs);
+  const { entry, abs } = board;
+  const daily = board.map === null;
   const lv = new Level(entry.spec);
   const r = replay(lv, route);
   if (!r.ok) return { ok: false, error: r.error };
@@ -232,11 +262,11 @@ export const finishRun = async (
     stack: r.stack,
     lost,
   });
-  const official = abs === todayAbs() && !!userId && !!username;
+  const official = (!daily || abs === todayAbs()) && !!userId && !!username;
   if (!official || !userId || !username)
     return { ok: true, official: false, result, farmer, entry };
 
-  const key = K.run(abs, userId);
+  const key = K.run(board.key, userId);
   const claimed = await redis.hSetNX(key, 'route', route);
   if (claimed !== 1)
     return { ok: true, official: false, result, farmer, entry };
@@ -250,17 +280,20 @@ export const finishRun = async (
     finishedAt: String(now),
     farmer,
   });
-  const secs = Math.floor((now - abs * DAY_MS) / 1000);
-  await redis.zAdd(K.lb(abs), {
+  // ties go to whoever got home first; map boards count seconds since 2026-01-01
+  const since = daily ? abs * DAY_MS : Date.UTC(2026, 0, 1);
+  const secs = Math.min(9_999_999, Math.floor((now - since) / 1000));
+  await redis.zAdd(K.lb(board.key), {
     member: username,
     score: result.score * 1e7 + (1e7 - secs),
   });
-  await redis.zIncrBy(K.lbw(mondayOf(abs)), username, result.score);
-  await redis.hIncrBy(K.stats(abs), 'players', 1);
-  if (stars === 3) await redis.hIncrBy(K.stats(abs), 'perfect', 1);
-  await redis.hIncrBy(K.hist(abs), `haul:${result.haul}`, 1);
+  await redis.hIncrBy(K.stats(board.key), 'players', 1);
+  if (stars === 3) await redis.hIncrBy(K.stats(board.key), 'perfect', 1);
+  await redis.hIncrBy(K.hist(board.key), `haul:${result.haul}`, 1);
   for (const it of new Set(lost.items))
-    await redis.hIncrBy(K.stats(abs), `lost:${it}`, 1);
+    await redis.hIncrBy(K.stats(board.key), `lost:${it}`, 1);
+  if (!daily) return { ok: true, official: true, result, farmer, entry };
+  await redis.zIncrBy(K.lbw(mondayOf(abs)), username, result.score);
   const streak = await bumpStreak(userId, abs);
   if (streak.current >= 2) {
     try {
@@ -307,19 +340,18 @@ const avatarFor = async (name: string): Promise<string | null> => {
 };
 
 export const leaderboard = async (
-  abs: number,
-  scope: 'today' | 'week',
+  board: Board,
+  scopeIn: 'today' | 'week',
   username: string | undefined
 ): Promise<{ top: LbRow[]; you: LbRow | null }> => {
-  const key = scope === 'today' ? K.lb(abs) : K.lbw(mondayOf(abs));
+  const scope = board.map ? 'today' : scopeIn;
+  const key = scope === 'today' ? K.lb(board.key) : K.lbw(mondayOf(board.abs));
   const raw = await redis.zRange(key, 0, 9, { by: 'rank', reverse: true });
   const scoreOf = (s: number) => (scope === 'today' ? Math.floor(s / 1e7) : s);
   const starsOf = async (name: string, s: number): Promise<number> => {
     if (scope !== 'today') return 0;
-    const entry = levelFor(abs);
-    const haul = Math.floor(scoreOf(s) / 100);
     void name;
-    return starsFor(haul, entry.best.haul);
+    return starsFor(Math.floor(scoreOf(s) / 100), board.entry.best.haul);
   };
   const top = await Promise.all(
     raw.map(async (m, i) => ({
@@ -353,9 +385,9 @@ export const leaderboard = async (
 };
 
 export const runRoute = async (
-  abs: number,
+  board: BoardKey,
   userId: string
 ): Promise<string | null> =>
-  (await redis.hGet(K.run(abs, userId), 'route')) ?? null;
+  (await redis.hGet(K.run(board, userId), 'route')) ?? null;
 
 export const keys = K;

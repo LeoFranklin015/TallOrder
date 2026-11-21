@@ -134,3 +134,19 @@ export const ITEM_NAMES: Record<string, string> = {
   boot: 'the boot',
 };
 export const itemName = (id: string): string => ITEM_NAMES[id] ?? `the ${id}`;
+
+export const mapShareText = (o: {
+  name: string;
+  author: string;
+  stars: number;
+  haul: number;
+  bestHaul: number;
+  daylight: number;
+  stackSize: number;
+  crown: boolean;
+}): string =>
+  [
+    `Tall Order community map: ${o.name} (by u/${o.author})`,
+    `${starsLabel(o.stars)}${o.crown ? ' 👑' : ''} Haul ${o.haul}/${o.bestHaul} · ${o.daylight} daylight left`,
+    `🫏 ${'▮'.repeat(o.stackSize) || '·'} (stack of ${o.stackSize})`,
+  ].join('\n\n');

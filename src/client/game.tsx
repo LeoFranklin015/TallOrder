@@ -17,6 +17,7 @@ import {
   type EndData,
 } from './game/cards';
 import { Toast } from './game/ui';
+import { Builder } from './game/Builder';
 
 type Phase =
   | { k: 'loading' }
@@ -26,7 +27,8 @@ type Phase =
   | { k: 'twist' }
   | { k: 'play' }
   | { k: 'end' }
-  | { k: 'practice' };
+  | { k: 'practice' }
+  | { k: 'build'; back: Phase };
 
 const TUT_KEY = 'tallorder-tutorial';
 const HOWTO_ROUTE = 'LURUUDDD';
@@ -259,6 +261,21 @@ export const App = () => {
     );
   }
 
+  if (phase.k === 'build')
+    return (
+      <div className="relative h-full overflow-hidden">
+        <Builder
+          loggedIn={init.you.loggedIn}
+          onClose={() => setPhase(phase.back)}
+        />
+      </div>
+    );
+
+  const openBuilder = () => {
+    setModal(null);
+    setPhase({ k: 'build', back: phase });
+  };
+
   let spec: LevelSpec = day.level;
   let title = day.title;
   let label: string | null = null;
@@ -338,6 +355,7 @@ export const App = () => {
             setPhase({ k: 'practice' });
           }}
           onLogin={() => showLoginPrompt()}
+          onBuild={openBuilder}
         />
       );
     if (practice)
@@ -412,6 +430,7 @@ export const App = () => {
           }}
           onArchive={() => setModal('archive')}
           onLeaderboard={() => setModal('lb')}
+          onBuild={openBuilder}
         />
       )}
       {modal === 'lb' && (

@@ -11,22 +11,9 @@ import type {
 import { itemName, type TwistInfo } from '../../shared/daily';
 import { api } from './api';
 import { Avatar, fmt, Icon, Modal, Stars, useCountdown } from './ui';
-import { thumb } from './thumbs';
+import { useThumb } from './thumbs';
 import { sfx } from './audio';
-
-const useThumb = (key: string, size = 160) => {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void thumb(key, size)
-      .then((u) => live && setUrl(u))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [key, size]);
-  return url;
-};
+import { MiniMap } from './MiniMap';
 
 export const TwistIcon = ({
   twist,
@@ -66,13 +53,21 @@ export const TwistCard = ({
   >
     <div className="card paper-grain mx-5 w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
       <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
-        No. {day.dayNo} · {day.dateLabel}
+        {day.kind === 'map'
+          ? `${day.title} · ${day.dateLabel}`
+          : `No. ${day.dayNo} · ${day.dateLabel}`}
       </p>
-      <div className="mx-auto mt-2 grid h-[104px] w-[104px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
-        <span className="bob">
-          <TwistIcon twist={day.twist} />
-        </span>
-      </div>
+      {day.kind === 'map' ? (
+        <div className="mt-3 flex h-[104px] justify-center -rotate-2 drop-shadow-[0_3px_0_rgba(43,31,22,0.25)]">
+          <MiniMap level={day.level} />
+        </div>
+      ) : (
+        <div className="mx-auto mt-2 grid h-[104px] w-[104px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
+          <span className="bob">
+            <TwistIcon twist={day.twist} />
+          </span>
+        </div>
+      )}
       <h2 className="mt-3 font-display text-[30px] font-semibold leading-tight">
         {day.twist.name}
       </h2>
@@ -125,8 +120,10 @@ export const EndCard = (p: {
   onLeaderboard: () => void;
   onPractice: () => void;
   onLogin: () => void;
+  onBuild: () => void;
   shared: boolean;
 }) => {
+  const isMap = p.day.kind === 'map';
   const { result, reveal, stats, streak } = p.data;
   const countdown = useCountdown(p.day.nextAt);
   const farmer = useThumb('farmer', 160);
@@ -200,13 +197,13 @@ export const EndCard = (p: {
             {p.data.percentile !== null && stats.players > 1 && (
               <p>
                 You beat <b>{p.data.percentile}%</b> of {fmt(stats.players)}{' '}
-                players today.
+                players{isMap ? '' : ' today'}.
               </p>
             )}
             {stats.topLost && (
               <p className="text-ink-soft">
-                Most dropped item today: {itemName(stats.topLost.item)} (
-                {stats.topLost.pct}%).
+                Most dropped item{isMap ? '' : ' today'}:{' '}
+                {itemName(stats.topLost.item)} ({stats.topLost.pct}%).
               </p>
             )}
           </div>
@@ -243,14 +240,24 @@ export const EndCard = (p: {
         </div>
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
           <span className="flex items-center gap-1">
-            {streak.current > 0 && (
+            {!isMap && streak.current > 0 && (
               <>
                 <Icon.Flame /> Day {streak.current} streak
               </>
             )}
           </span>
-          <span>Next delivery in {countdown}</span>
+          {isMap ? (
+            <span>by u/{p.day.author}</span>
+          ) : (
+            <span>Next delivery in {countdown}</span>
+          )}
         </div>
+        <button
+          className="mt-2 w-full text-center text-[13px] font-extrabold underline decoration-2 underline-offset-2"
+          onClick={p.onBuild}
+        >
+          {isMap ? 'Make your own map' : 'Make a map for the village'}
+        </button>
       </div>
     </div>
   );
@@ -471,6 +478,7 @@ export const MenuModal = (p: {
   onHowTo: () => void;
   onArchive: () => void;
   onLeaderboard: () => void;
+  onBuild: () => void;
 }) => (
   <Modal onClose={p.onClose} label="Menu">
     <div className="card p-4">
@@ -508,6 +516,9 @@ export const MenuModal = (p: {
           onClick={p.onArchive}
         >
           <Icon.Calendar /> Archive
+        </button>
+        <button className="btn btn-leaf h-12" onClick={p.onBuild}>
+          Make a map
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] font-semibold text-ink-soft">

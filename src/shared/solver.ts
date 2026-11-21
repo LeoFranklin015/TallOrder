@@ -21,12 +21,19 @@ export type Solution = {
   stack: string[];
 };
 
-export const solve = (lv: Level): Solution | null => {
+/** Thrown when a map has more reachable states than the caller allowed. */
+export class TooComplex extends Error {}
+
+export const solve = (lv: Level, maxStates = Infinity): Solution | null => {
   const memo = new Map<string, Best>();
+  const [hx, hy] = lv.home;
   const f = (s: State): Best => {
     const k = key(s);
     const hit = memo.get(k);
     if (hit !== undefined) return hit;
+    // can't reach home from here even on open grass
+    if (Math.abs(s.x - hx) + Math.abs(s.y - hy) > s.daylight) return null;
+    if (memo.size > maxStates) throw new TooComplex('too complex');
     let best: Best = null;
     for (const d of DIR_LIST) {
       const r = step(lv, s, d);

@@ -216,7 +216,11 @@ export class VillageScene {
         for (const y of [-GROUND_H, z < 0 ? top : 0.4])
           pts.push(new THREE.Vector3(x, y, z));
     const cam = this.camera;
-    const dir = new THREE.Vector3(0, cam.aspect < 0.85 ? 2.3 : 1.45, 1).normalize();
+    const dir = new THREE.Vector3(
+      0,
+      cam.aspect < 0.85 ? 2.3 : 1.45,
+      1
+    ).normalize();
     const target = new THREE.Vector3(0, 0, 0);
     let dist = 14;
     const right = new THREE.Vector3();
