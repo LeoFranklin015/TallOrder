@@ -18,6 +18,9 @@ export const loadModel = (name: string): Promise<Model> => {
         if (o instanceof THREE.Mesh) {
           o.castShadow = true;
           o.receiveShadow = true;
+          // some exported packs flag materials as metal, which renders black without an env map
+          for (const m of Array.isArray(o.material) ? o.material : [o.material])
+            if (m instanceof THREE.MeshStandardMaterial) m.metalness = 0;
         }
       });
       return { scene: g.scene, animations: g.animations };
@@ -192,4 +195,23 @@ export const itemObject = async (
   }
   const model = ITEM_MODEL[id] ?? 'food-apple';
   return fit(await instance(model), { width: w, height: h, depth: w });
+};
+
+/** An item as it waits on the board: big, upright, flat foods tilted up toward the camera. */
+export const boardItem = async (id: string): Promise<THREE.Group> => {
+  const base = await itemObject(id, 0.5);
+  const size = base.userData.size;
+  const g = new THREE.Group();
+  if (
+    size instanceof THREE.Vector3 &&
+    size.y < Math.max(size.x, size.z) * 0.55
+  ) {
+    base.rotation.x = 0.95;
+    base.position.z = -size.z * 0.15;
+  }
+  g.add(base);
+  const out = fit(g, { height: 0.85, width: 0.95, depth: 0.95 });
+  const s = out.userData.size;
+  out.userData.top = s instanceof THREE.Vector3 ? s.y : 0.6;
+  return out;
 };

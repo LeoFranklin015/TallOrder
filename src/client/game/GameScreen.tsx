@@ -415,6 +415,11 @@ export const GameScreen = (p: Props) => {
         <h1 className="min-w-0 flex-1 truncate font-display text-[17px] font-semibold">
           {p.title}
         </h1>
+        {p.label && (
+          <span className="shrink-0 rounded-full border-2 border-ink bg-sun px-2 py-0.5 text-[11px] font-extrabold">
+            {p.label}
+          </span>
+        )}
         {p.onHelp && (
           <button
             className="grid h-9 w-9 place-items-center rounded-full hover:bg-cream-2"
@@ -438,10 +443,10 @@ export const GameScreen = (p: Props) => {
 
       {/* daylight bar */}
       <div
-        className="flex h-9 shrink-0 items-center gap-3 px-4"
+        className="relative h-10 shrink-0 px-3"
         aria-label={`${s.daylight} steps before sunset`}
       >
-        <div className="relative h-full flex-1">
+        <div className="relative h-full w-full">
           <svg
             className="absolute inset-0 h-full w-full"
             viewBox="0 0 100 36"
@@ -483,13 +488,35 @@ export const GameScreen = (p: Props) => {
           })()}
         </div>
         <div
-          className={`min-w-[96px] text-right font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
+          className={`absolute right-3 top-0 rounded-full bg-cream/90 px-1 font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
         >
           <span className={low ? 'inline-block pulse-warn' : ''}>
             {s.daylight}
           </span>{' '}
           {s.daylight === 1 ? 'step left' : 'steps left'}
         </div>
+      </div>
+
+      {/* tip row: never covers the board */}
+      <div
+        className="flex h-11 shrink-0 items-center justify-center px-3"
+        aria-live="polite"
+      >
+        {hint ? (
+          <span
+            key={shake}
+            className="rounded-full border-2 border-berry bg-[#ffd9d6] px-3 py-1 text-[14px] font-extrabold shake-x"
+          >
+            {hint}
+          </span>
+        ) : coach && !controlsOff ? (
+          <span
+            key={coach}
+            className="rounded-2xl border-2 border-ink bg-paper px-3 py-1 text-center text-[13.5px] font-extrabold leading-tight shadow-[0_2px_0_#3b2f2a] fade-in"
+          >
+            {coach}
+          </span>
+        ) : null}
       </div>
 
       {/* board */}
@@ -515,31 +542,7 @@ export const GameScreen = (p: Props) => {
             </div>
           </div>
         )}
-        {p.label && (
-          <div className="absolute left-2 top-2 rounded-full border-2 border-ink bg-paper/95 px-3 py-0.5 text-[12px] font-extrabold">
-            {p.label}
-          </div>
-        )}
         {p.caption}
-        {!hint && coach && !controlsOff && (
-          <div
-            key={coach}
-            className="pointer-events-none absolute inset-x-3 bottom-3 text-center fade-in"
-            aria-live="polite"
-          >
-            <span className="inline-block rounded-2xl border-2 border-ink bg-paper/95 px-3 py-1.5 text-[14px] font-extrabold leading-snug shadow-[0_2px_0_#3b2f2a]">
-              {coach}
-            </span>
-          </div>
-        )}
-        {hint && (
-          <div
-            key={shake}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-ink bg-paper px-3 py-1 text-sm font-extrabold shake-x"
-          >
-            {hint}
-          </div>
-        )}
         {s.over === 'sunset' && (
           <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
             <p className="font-display text-lg font-semibold">
@@ -561,81 +564,83 @@ export const GameScreen = (p: Props) => {
         {p.overlay}
       </div>
 
-      {/* stack strip */}
+      {/* stack strip: top item first, the ones a bridge would knock off in red */}
       <div
-        className="flex shrink-0 items-center gap-2 px-4 pt-2"
+        className="flex shrink-0 items-end gap-2 px-3 pt-2"
         aria-label="Your stack"
       >
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 pl-1 pt-2">
-          {s.stack.length === 0 ? (
-            <span className="text-sm font-semibold text-ink-soft">
-              Nothing on your back yet
-            </span>
-          ) : (
-            <>
-              <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
-                Bottom
-              </span>
-              {s.stack.map((id, i) => {
+          <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
+            Top
+          </span>
+          {s.stack.length === 0
+            ? [0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="h-9 w-12 shrink-0 rounded-xl border-2 border-dashed border-ink-soft/50"
+                  aria-hidden="true"
+                />
+              ))
+            : [...s.stack].reverse().map((id, j) => {
+                const i = s.stack.length - 1 - j;
                 const falls = cutoff !== null && i >= cutoff;
                 return (
                   <span
                     key={`${id}-${i}`}
-                    className={`relative flex shrink-0 items-center gap-0.5 rounded-xl border-2 py-0.5 pl-0.5 pr-1.5 text-[13px] font-extrabold ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
+                    className={`relative flex h-9 shrink-0 items-center gap-0.5 rounded-xl border-2 pl-0.5 pr-1.5 text-[14px] font-extrabold ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
                     title={itemName(id)}
                   >
-                    <span className="absolute -left-1 -top-2 grid h-4 w-4 place-items-center rounded-full bg-ink text-[10px] leading-none text-paper">
-                      {i + 1}
-                    </span>
                     {icons[`item:${id}`] ? (
                       <img
                         src={icons[`item:${id}`]}
                         alt=""
-                        className="h-6 w-6"
+                        className="h-7 w-7"
                       />
                     ) : (
-                      <span className="h-6 w-6" />
+                      <span className="h-7 w-7" />
                     )}
                     {lv.value(id)}
                   </span>
                 );
               })}
-              <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
-                Top
-              </span>
-            </>
+          {s.stack.length === 0 && (
+            <span className="shrink-0 text-[12px] font-bold leading-tight text-ink-soft">
+              Walk onto things
+              <br />
+              to stack them
+            </span>
           )}
         </div>
-      </div>
-      <div className="flex shrink-0 items-baseline justify-between px-4 pb-1">
-        <span className="font-display text-lg font-semibold">
-          Carrying <span className="tabular-nums">{haul}</span>{' '}
-          {haul === 1 ? 'point' : 'points'}
-        </span>
-        {p.best !== null && p.best !== undefined && (
-          <span className="text-sm font-extrabold text-ink-soft">
-            Best possible {p.best}
-          </span>
-        )}
+        <div className="shrink-0 pb-1 text-right leading-none">
+          <div className="font-display text-[22px] font-semibold tabular-nums">
+            {haul}
+            <span className="ml-0.5 text-[13px]">pts</span>
+          </div>
+          {p.best !== null && p.best !== undefined && (
+            <div className="mt-0.5 text-[11px] font-extrabold text-ink-soft">
+              best {p.best}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* controls */}
       <div
-        className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pb-3"
-        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-2 pt-1"
+        style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
       >
         <button
-          className="btn btn-paper flex h-12 items-center justify-center gap-1.5 justify-self-start px-4"
+          className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-start px-3 text-[14px]"
           onClick={undo}
           disabled={controlsOff || hist.length < 2}
         >
-          <Icon.Undo size={20} /> Undo
+          <Icon.Undo size={18} /> Undo
         </button>
-        <div className="grid grid-cols-3 grid-rows-2 gap-1.5">
+        <div className="grid grid-cols-3 grid-rows-2 gap-1">
           {(['U', 'L', 'D', 'R'] as const).map((d) => (
             <button
               key={d}
-              className={`btn btn-paper grid h-14 w-14 place-items-center ${d === 'U' ? 'col-start-2 row-start-1' : d === 'L' ? 'col-start-1 row-start-2' : d === 'D' ? 'col-start-2 row-start-2' : 'col-start-3 row-start-2'}`}
+              className={`btn btn-paper grid h-10 w-11 place-items-center ${d === 'U' ? 'col-start-2 row-start-1' : d === 'L' ? 'col-start-1 row-start-2' : d === 'D' ? 'col-start-2 row-start-2' : 'col-start-3 row-start-2'}`}
               onClick={() => moveRef.current(d)}
               disabled={controlsOff || !!s.over}
               aria-label={`Move ${DIR_NAME[d]}`}
@@ -645,11 +650,11 @@ export const GameScreen = (p: Props) => {
           ))}
         </div>
         <button
-          className="btn btn-paper flex h-12 items-center justify-center gap-1.5 justify-self-end px-4"
+          className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-end px-3 text-[14px]"
           onClick={() => restart()}
           disabled={controlsOff || hist.length < 2}
         >
-          <Icon.Restart size={20} /> Restart
+          <Icon.Restart size={18} /> Restart
         </button>
       </div>
       <p className="sr-only" aria-live="polite">

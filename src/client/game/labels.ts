@@ -9,17 +9,11 @@ type LabelOpts = {
   round?: boolean;
 };
 
-/** Canvas-texture sprite used for value coins, signs and floating text. */
-export const labelSprite = (
-  text: string,
-  worldHeight: number,
-  o: LabelOpts = {}
-): THREE.Sprite => {
+const drawLabel = (text: string, o: LabelOpts): HTMLCanvasElement => {
   const font = o.font ?? 64;
   const c = document.createElement('canvas');
   const g = c.getContext('2d');
-  const sprite = new THREE.Sprite();
-  if (!g) return sprite;
+  if (!g) return c;
   g.font = `600 ${font}px Fredoka, Nunito, sans-serif`;
   const tw = g.measureText(text).width;
   const padX = o.padX ?? font * 0.45;
@@ -47,9 +41,25 @@ export const labelSprite = (
   }
   g.fillStyle = o.fg ?? '#3B2F2A';
   g.fillText(text, c.width / 2, c.height / 2 + font * 0.05);
+  return c;
+};
+
+const textureOf = (c: HTMLCanvasElement) => {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  return tex;
+};
+
+/** Canvas-texture sprite used for value coins, signs and floating text. */
+export const labelSprite = (
+  text: string,
+  worldHeight: number,
+  o: LabelOpts = {}
+): THREE.Sprite => {
+  const c = drawLabel(text, o);
+  const sprite = new THREE.Sprite();
+  const tex = textureOf(c);
   sprite.material = new THREE.SpriteMaterial({
     map: tex,
     depthWrite: false,
@@ -58,6 +68,30 @@ export const labelSprite = (
   sprite.scale.set((worldHeight * c.width) / c.height, worldHeight, 1);
   sprite.renderOrder = 10;
   return sprite;
+};
+
+/** The same label painted flat on the ground, facing up. */
+export const flatLabel = (
+  text: string,
+  worldHeight: number,
+  o: LabelOpts = {}
+): THREE.Mesh => {
+  const c = drawLabel(text, o);
+  const geo = new THREE.PlaneGeometry(
+    (worldHeight * c.width) / c.height,
+    worldHeight
+  );
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    map: textureOf(c),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.renderOrder = 3;
+  return m;
 };
 
 export const disposeSprite = (s: THREE.Sprite) => {
