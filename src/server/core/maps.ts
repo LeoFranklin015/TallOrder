@@ -82,7 +82,7 @@ const twistOf = (spec: LevelSpec, author: string): TwistInfo => {
   if (/\bM\b/.test(tiles))
     return {
       name: 'Community map',
-      rule: `${by} Mud costs 2 daylight.`,
+      rule: `${by} Mud costs 2 steps.`,
       icon: 'mud',
     };
   return {

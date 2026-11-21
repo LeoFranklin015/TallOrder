@@ -75,7 +75,8 @@ export const TwistCard = ({
         {day.twist.rule}
       </p>
       <p className="mt-3 text-[14px] font-semibold">
-        <b>{day.level.steps}</b> daylight. Get home before sunset.
+        <b>{day.level.steps}</b> steps before sunset. Bring the most points
+        home.
       </p>
       {!day.isToday && (
         <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[13px] font-extrabold">
@@ -161,7 +162,7 @@ export const EndCard = (p: {
           {[
             ['Haul', fmt(result.haul)],
             ['Best', fmt(reveal.bestHaul)],
-            ['Daylight', `+${result.daylight * 5}`],
+            ['Spare steps', `+${result.daylight * 5}`],
             ['Score', fmt(result.score)],
           ].map(([k, v], i) => (
             <div

@@ -57,7 +57,7 @@ export const TWISTS: readonly TwistInfo[] = [
     rule: 'More stalls, low branches near the road home.',
     icon: 'stall',
   },
-  { name: 'Mud Day', rule: 'Mud costs 2 daylight.', icon: 'mud' },
+  { name: 'Mud Day', rule: 'Mud costs 2 steps.', icon: 'mud' },
   { name: 'Grand Haul', rule: 'Everything at once.', icon: 'crown' },
 ];
 

@@ -433,7 +433,7 @@ export class VillageScene {
       g.position.set(px, 0.05, pz);
       g.scale.setScalar(BOARD_ITEM_SCALE);
       g.userData.spin = r() * Math.PI * 2;
-      const coin = labelSprite(String(lv.value(it.id)), 0.24, {
+      const coin = labelSprite(String(lv.value(it.id)), 0.3, {
         bg: '#FFC94A',
         round: true,
         font: 70,
@@ -568,7 +568,7 @@ export class VillageScene {
     if (idle) mixer.clipAction(idle).play();
     this.mixers.push(mixer);
     this.board.userData.farmer = { obj: f, mixer, clips: farmer.animations };
-    const sign = labelSprite('HOME', 0.2, { bg: '#FFF6E5', font: 54 });
+    const sign = labelSprite('HOME', 0.28, { bg: '#FFE08A', font: 64 });
     sign.position.set(px, 0.95, pz - 0.38);
     this.board.add(sign);
   }
@@ -593,9 +593,6 @@ export class VillageScene {
       blob.position.set((r() - 0.5) * 0.55, 0.02, (r() - 0.5) * 0.55);
       g.add(blob);
     }
-    const lbl = labelSprite('×2', 0.2, { bg: '#FFF6E5', font: 60 });
-    lbl.position.set(0.28, 0.22, 0.28);
-    g.add(lbl);
     g.position.set(px, 0, pz);
     this.board.add(g);
   }
@@ -689,7 +686,7 @@ export class VillageScene {
       trunk.position.set(0.62, 0, -0.1);
       g.add(trunk);
     }
-    const sign = labelSprite(`fits ${c}`, 0.2, { bg: '#FFF6E5', font: 54 });
+    const sign = labelSprite(`fits ${c}`, 0.3, { bg: '#FFF6E5', font: 64 });
     sign.position.set(0, beamY + 0.32, 0);
     g.add(sign);
     this.gateSigns.set(`${x},${y}`, sign);
