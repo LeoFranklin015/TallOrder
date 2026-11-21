@@ -82,6 +82,19 @@ export class VillageScene {
   private currentAction: THREE.AnimationAction | null = null;
   private back = 0.45;
   private stackRoot = new THREE.Group();
+  private markers: { g: THREE.Group; arrow: THREE.MeshBasicMaterial }[] = [];
+  private markersOn = true;
+  private lastHint: State | null = null;
+  private ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.34, 0.46, 40),
+    new THREE.MeshBasicMaterial({
+      color: 0xffc94a,
+      transparent: true,
+      opacity: 0.9,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    })
+  );
   private stackObjs: THREE.Group[] = [];
   private itemObjs = new Map<number, THREE.Group>();
   private birdObjs = new Map<
@@ -134,6 +147,47 @@ export class VillageScene {
       this.donkey,
       this.stackRoot
     );
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.renderOrder = 5;
+    this.scene.add(this.ring);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.3);
+    shape.lineTo(0.2, 0.06);
+    shape.lineTo(0.08, 0.06);
+    shape.lineTo(0.08, -0.22);
+    shape.lineTo(-0.08, -0.22);
+    shape.lineTo(-0.08, 0.06);
+    shape.lineTo(-0.2, 0.06);
+    shape.closePath();
+    const arrowGeo = new THREE.ShapeGeometry(shape);
+    const discGeo = new THREE.CircleGeometry(0.3, 32);
+    for (let i = 0; i < 4; i++) {
+      const g = new THREE.Group();
+      const disc = new THREE.Mesh(
+        discGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0xfff6e5,
+          transparent: true,
+          opacity: 0.85,
+        })
+      );
+      const arrow = new THREE.MeshBasicMaterial({
+        color: 0x2f7d32,
+        transparent: true,
+      });
+      const a = new THREE.Mesh(arrowGeo, arrow);
+      a.position.z = 0.005;
+      a.scale.setScalar(0.85);
+      disc.renderOrder = 6;
+      a.renderOrder = 7;
+      const flat = new THREE.Group();
+      flat.rotation.x = -Math.PI / 2;
+      flat.add(disc, a);
+      g.add(flat);
+      g.visible = false;
+      this.scene.add(g);
+      this.markers.push({ g, arrow });
+    }
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     canvas.addEventListener('pointerdown', this.onDown);
@@ -829,9 +883,55 @@ export class VillageScene {
   }
 
   /** Red outline on items a neighbouring clearance would knock off, honk tags on Goose Day. */
+  /** Show or hide the tappable move arrows (hidden during tutorials, cards and animations). */
+  setMarkers(on: boolean) {
+    this.markersOn = on;
+    if (this.lastHint) this.updateHints(this.lastHint);
+    else for (const m of this.markers) m.g.visible = false;
+  }
+
   updateHints(s: State) {
     const lv = this.lv;
     if (!lv) return;
+    this.lastHint = s;
+    const dirs: [Dir, number][] = [
+      ['U', 0],
+      ['L', Math.PI / 2],
+      ['D', Math.PI],
+      ['R', -Math.PI / 2],
+    ];
+    dirs.forEach(([d, rot], i) => {
+      const m = this.markers[i];
+      if (!m) return;
+      const [dx, dy] = DIRS[d];
+      const nx = s.x + dx;
+      const ny = s.y + dy;
+      const t = lv.tile(nx, ny);
+      const inside = nx >= 0 && ny >= 0 && nx < lv.W && ny < lv.H;
+      const cost = t === 'M' ? 2 : 1;
+      const ok =
+        this.markersOn &&
+        inside &&
+        !s.over &&
+        !isBlocked(t) &&
+        s.daylight >= cost;
+      m.g.visible = ok;
+      if (!ok) return;
+      const c = clearance(t);
+      const bird = lv.birdAt.get(`${nx},${ny}`);
+      const risky =
+        (c !== null && s.stack.length > c) ||
+        (bird !== undefined &&
+          ((s.birdsLeft >> bird) & 1) === 1 &&
+          s.stack.length > 0);
+      m.arrow.color.setHex(risky ? C.danger : t === 'M' ? 0x8a5a2b : 0x2f7d32);
+      m.g.position.set(
+        this.wx(nx),
+        /^B\d$/.test(t) ? WATER_Y + 0.2 : 0.07,
+        this.wz(ny)
+      );
+      m.g.rotation.y = rot;
+    });
     this.danger.clear();
     for (const sign of this.gateSigns.values())
       sign.material.color.set(0xffffff);
@@ -856,6 +956,7 @@ export class VillageScene {
 
   // ---------- animation of one step ----------
   async play(prev: State, res: StepResult): Promise<void> {
+    for (const m of this.markers) m.g.visible = false;
     const lv = this.lv;
     if (!lv) return;
     this.tweens.finishAll();
@@ -1269,6 +1370,14 @@ export class VillageScene {
     if (still) this.lean = 0;
     else this.lean += Math.sin(time * 1.7) * 0.0004 * this.stackObjs.length;
     this.stackRoot.position.copy(this.donkey.position);
+    this.ring.position.set(
+      this.donkey.position.x,
+      0.04,
+      this.donkey.position.z
+    );
+    this.ring.visible = !!this.lv;
+    const beat = still ? 1 : 1 + Math.sin(time * 5) * 0.07;
+    for (const m of this.markers) m.g.scale.setScalar(beat);
     this.stackRoot.rotation.y = this.donkey.rotation.y;
     this.layoutStack();
     const pulse = 0.35 + Math.sin(time * 9) * 0.3;
