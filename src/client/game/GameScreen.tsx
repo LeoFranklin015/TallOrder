@@ -28,7 +28,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const coachFor = (lv: Level, s: State, moves: number): string | null => {
   if (s.over) return null;
   if (moves === 0)
-    return 'Swipe or use the arrows to walk. Step on things to pick them up.';
+    return 'Tap a glowing arrow to walk. Step on things to pick them up.';
   const tips: string[] = [];
   for (const d of DIR_LIST) {
     const [dx, dy] = DIRS[d];
@@ -40,7 +40,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     if (c !== null && s.stack.length > c) {
       const what = t[0] === 'B' ? 'Bridge' : 'Branch';
       tips.unshift(
-        `${what} fits ${c}. Going under knocks off your top ${plural(s.stack.length - c, 'thing')}.`
+        `${what} fits ${c}. The red ${s.stack.length - c === 1 ? 'one falls' : 'ones fall'} off if you go under.`
       );
     }
     const bird = lv.birdAt.get(`${nx},${ny}`);
@@ -384,6 +384,18 @@ export const GameScreen = (p: Props) => {
   const low = s.daylight <= 3 && !s.over;
   const controlsOff = !!p.locked || !!p.autoplay || !ready;
   const coach = coachFor(lv, s, hist.length - 1);
+  const cutoff = (() => {
+    let c: number | null = null;
+    for (const d of DIR_LIST) {
+      const k = clearance(lv.tile(s.x + DIRS[d][0], s.y + DIRS[d][1]));
+      if (k !== null && s.stack.length > k && (c === null || k < c)) c = k;
+    }
+    return s.over ? null : c;
+  })();
+
+  useEffect(() => {
+    sceneRef.current?.setMarkers(!controlsOff);
+  }, [controlsOff]);
 
   return (
     <div className="relative mx-auto flex h-full w-full max-w-[560px] flex-col">
@@ -554,26 +566,44 @@ export const GameScreen = (p: Props) => {
         className="flex shrink-0 items-center gap-2 px-4 pt-2"
         aria-label="Your stack"
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 pl-1 pt-2">
           {s.stack.length === 0 ? (
             <span className="text-sm font-semibold text-ink-soft">
               Nothing on your back yet
             </span>
           ) : (
-            [...s.stack].reverse().map((id, i) => (
-              <span
-                key={`${id}-${s.stack.length - i}`}
-                className="flex shrink-0 items-center gap-0.5 rounded-xl border-2 border-ink bg-paper py-0.5 pl-0.5 pr-1.5 text-[13px] font-extrabold"
-                title={itemName(id)}
-              >
-                {icons[`item:${id}`] ? (
-                  <img src={icons[`item:${id}`]} alt="" className="h-6 w-6" />
-                ) : (
-                  <span className="h-6 w-6" />
-                )}
-                {lv.value(id)}
+            <>
+              <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
+                Bottom
               </span>
-            ))
+              {s.stack.map((id, i) => {
+                const falls = cutoff !== null && i >= cutoff;
+                return (
+                  <span
+                    key={`${id}-${i}`}
+                    className={`relative flex shrink-0 items-center gap-0.5 rounded-xl border-2 py-0.5 pl-0.5 pr-1.5 text-[13px] font-extrabold ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
+                    title={itemName(id)}
+                  >
+                    <span className="absolute -left-1 -top-2 grid h-4 w-4 place-items-center rounded-full bg-ink text-[10px] leading-none text-paper">
+                      {i + 1}
+                    </span>
+                    {icons[`item:${id}`] ? (
+                      <img
+                        src={icons[`item:${id}`]}
+                        alt=""
+                        className="h-6 w-6"
+                      />
+                    ) : (
+                      <span className="h-6 w-6" />
+                    )}
+                    {lv.value(id)}
+                  </span>
+                );
+              })}
+              <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
+                Top
+              </span>
+            </>
           )}
         </div>
       </div>
