@@ -332,8 +332,8 @@ export const Builder = (p: { loggedIn: boolean; onClose: () => void }) => {
     if (!current.ok) return <span className="text-berry">{current.error}</span>;
     return (
       <span>
-        Best haul <b>{current.best.haul}</b> with {current.best.daylight}{' '}
-        daylight to spare.
+        Best haul <b>{current.best.haul}</b> with {current.best.daylight} spare
+        steps.
       </span>
     );
   })();
@@ -382,7 +382,7 @@ export const Builder = (p: { loggedIn: boolean; onClose: () => void }) => {
           onChange={(h) => setDraft((d) => resize(d, W, h))}
         />
         <Stepper
-          label="Daylight"
+          label="Steps"
           value={draft.steps}
           min={LIMITS.minSteps}
           max={LIMITS.maxSteps}

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  clearance,
   DIR_LIST,
   DIRS,
   haulOf,
@@ -20,6 +21,45 @@ import {
   type State,
 } from '../../shared/engine';
 import { itemName } from '../../shared/daily';
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** One short tip about what's next to Biscuit, so the rules explain themselves on the board. */
+const coachFor = (lv: Level, s: State, moves: number): string | null => {
+  if (s.over) return null;
+  if (moves === 0)
+    return 'Swipe or use the arrows to walk. Step on things to pick them up.';
+  const tips: string[] = [];
+  for (const d of DIR_LIST) {
+    const [dx, dy] = DIRS[d];
+    const nx = s.x + dx;
+    const ny = s.y + dy;
+    if (nx < 0 || ny < 0 || nx >= lv.W || ny >= lv.H) continue;
+    const t = lv.tile(nx, ny);
+    const c = clearance(t);
+    if (c !== null && s.stack.length > c) {
+      const what = t[0] === 'B' ? 'Bridge' : 'Branch';
+      tips.unshift(
+        `${what} fits ${c}. Going under knocks off your top ${plural(s.stack.length - c, 'thing')}.`
+      );
+    }
+    const bird = lv.birdAt.get(`${nx},${ny}`);
+    if (bird !== undefined && (s.birdsLeft >> bird) & 1 && s.stack.length > 0)
+      tips.push('A bird! Walk past it and it steals your top thing.');
+    if (t === 'M') tips.push('Mud costs 2 steps.');
+  }
+  if (
+    lv.spec.rules.gooseOnTop &&
+    s.stack[s.stack.length - 1] === 'goose' &&
+    s.itemsLeft !== 0
+  )
+    tips.push('Goose on top: it honks off anything you pick up next.');
+  const [hx, hy] = lv.home;
+  const toHome = Math.abs(s.x - hx) + Math.abs(s.y - hy);
+  if (s.stack.length > 0 && s.daylight - toHome <= 2)
+    tips.push(`Home is at least ${plural(toHome, 'step')} away. Head back!`);
+  return tips[0] ?? null;
+};
 import { VillageScene } from './scene';
 import { thumbs } from './thumbs';
 import { Icon } from './ui';
@@ -70,7 +110,7 @@ const describe = (lv: Level, s: State, events: GameEvent[]): string => {
     else if (e.t === 'bird') parts.push(`A bird stole ${itemName(e.item)}!`);
     else if (e.t === 'honk')
       parts.push(`Honk! The goose sent ${itemName(e.item)} flying.`);
-    else if (e.t === 'mud') parts.push('Squelch. Mud costs 2 daylight.');
+    else if (e.t === 'mud') parts.push('Squelch. Mud costs 2 steps.');
     else if (e.t === 'home') parts.push(`Home! Haul ${e.haul}.`);
     else if (e.t === 'sunset') parts.push('The sun set before you got home.');
   }
@@ -188,7 +228,7 @@ export const GameScreen = (p: Props) => {
         const [dx, dy] = DIRS[d];
         const t = lv.tile(cur.x + dx, cur.y + dy);
         if (t === 'M' && cur.daylight < 2)
-          setHint('Not enough daylight for mud.');
+          setHint('Not enough steps left for mud.');
         else if (!warned.current) setHint("Can't go there.");
         warned.current = true;
         return;
@@ -343,6 +383,7 @@ export const GameScreen = (p: Props) => {
   const haul = haulOf(lv, s.stack);
   const low = s.daylight <= 3 && !s.over;
   const controlsOff = !!p.locked || !!p.autoplay || !ready;
+  const coach = coachFor(lv, s, hist.length - 1);
 
   return (
     <div className="relative mx-auto flex h-full w-full max-w-[560px] flex-col">
@@ -386,7 +427,7 @@ export const GameScreen = (p: Props) => {
       {/* daylight bar */}
       <div
         className="flex h-9 shrink-0 items-center gap-3 px-4"
-        aria-label={`${s.daylight} daylight left`}
+        aria-label={`${s.daylight} steps before sunset`}
       >
         <div className="relative h-full flex-1">
           <svg
@@ -430,12 +471,12 @@ export const GameScreen = (p: Props) => {
           })()}
         </div>
         <div
-          className={`min-w-[86px] text-right font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
+          className={`min-w-[96px] text-right font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
         >
           <span className={low ? 'inline-block pulse-warn' : ''}>
             {s.daylight}
           </span>{' '}
-          daylight
+          {s.daylight === 1 ? 'step left' : 'steps left'}
         </div>
       </div>
 
@@ -468,6 +509,17 @@ export const GameScreen = (p: Props) => {
           </div>
         )}
         {p.caption}
+        {!hint && coach && !controlsOff && (
+          <div
+            key={coach}
+            className="pointer-events-none absolute inset-x-3 bottom-3 text-center fade-in"
+            aria-live="polite"
+          >
+            <span className="inline-block rounded-2xl border-2 border-ink bg-paper/95 px-3 py-1.5 text-[14px] font-extrabold leading-snug shadow-[0_2px_0_#3b2f2a]">
+              {coach}
+            </span>
+          </div>
+        )}
         {hint && (
           <div
             key={shake}
@@ -505,7 +557,7 @@ export const GameScreen = (p: Props) => {
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1">
           {s.stack.length === 0 ? (
             <span className="text-sm font-semibold text-ink-soft">
-              Empty saddle
+              Nothing on your back yet
             </span>
           ) : (
             [...s.stack].reverse().map((id, i) => (
@@ -527,11 +579,14 @@ export const GameScreen = (p: Props) => {
       </div>
       <div className="flex shrink-0 items-baseline justify-between px-4 pb-1">
         <span className="font-display text-lg font-semibold">
-          Haul <span className="tabular-nums">{haul}</span>
+          Carrying <span className="tabular-nums">{haul}</span>{' '}
+          {haul === 1 ? 'point' : 'points'}
         </span>
-        <span className="text-sm font-extrabold text-ink-soft">
-          Best {p.best ?? '?'}
-        </span>
+        {p.best !== null && p.best !== undefined && (
+          <span className="text-sm font-extrabold text-ink-soft">
+            Best possible {p.best}
+          </span>
+        )}
       </div>
 
       {/* controls */}

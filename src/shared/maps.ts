@@ -145,7 +145,7 @@ export const checkDraft = (d: MapDraft, id = 'draft'): MapCheck => {
   if (sol.haul === 0)
     return {
       ok: false,
-      error: 'Nothing can be carried home. Add more daylight?',
+      error: 'Nothing can be carried home. Add more steps?',
     };
   let hazards = d.gooseOnTop ? 1 : 0;
   for (const row of lv.grid)
