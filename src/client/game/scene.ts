@@ -346,6 +346,10 @@ export class VillageScene {
       roughness: 1,
     });
     const tops = [grassTop(false), grassTop(true)];
+    const fieldTop = new THREE.MeshStandardMaterial({
+      color: 0x7fa84c,
+      roughness: 1,
+    });
     const M = 4;
     for (let y = -M; y < lv.H + M; y++) {
       for (let x = -M; x < lv.W + M; x++) {
@@ -354,7 +358,7 @@ export class VillageScene {
         const river = t === '~' || /^B\d$/.test(t);
         const h = river ? GROUND_H - 0.28 : GROUND_H;
         const geo = new THREE.BoxGeometry(1, h, 1);
-        const top = tops[(x + y) & 1] ?? side;
+        const top = inside ? (tops[(x + y) & 1] ?? side) : fieldTop;
         const mesh = new THREE.Mesh(geo, [
           side,
           side,
@@ -365,13 +369,10 @@ export class VillageScene {
         ]);
         mesh.position.set(this.wx(x), -GROUND_H + h / 2, this.wz(y));
         mesh.receiveShadow = true;
-        if (!inside) mesh.position.y -= 0.06;
+        if (!inside) mesh.position.y -= 0.14;
         this.board.add(mesh);
-        if (river) this.addWater(x, y, lv);
-        const ring = Math.max(-x, x - lv.W + 1, -y, y - lv.H + 1);
-        if (!inside && (ring === 1 || (y < 0 && ring <= 3)))
-          tasks.push(this.addMargin(x, y, r));
-        else tasks.push(this.addTile(x, y, t, lv, r));
+        if (river) this.addWater(x, y);
+        if (inside) tasks.push(this.addTile(x, y, t, lv, r));
       }
     }
     tasks.push(this.buildDonkey());
@@ -401,7 +402,7 @@ export class VillageScene {
     this.bobbers = [];
   }
 
-  private addWater(x: number, y: number, lv: Level) {
+  private addWater(x: number, y: number) {
     const geo = new THREE.PlaneGeometry(1.001, 1.001, 4, 4);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({
@@ -417,51 +418,6 @@ export class VillageScene {
     m.userData.base = Float32Array.from(geo.attributes.position?.array ?? []);
     this.board.add(m);
     this.water.push(m);
-    if (lv.tile(x, y) === '~' && (x * 7 + y * 3) % 4 === 0) {
-      void instance('lily_small').then((o) => {
-        const l = fit(o, { width: 0.32 });
-        l.position.set(this.wx(x) + 0.18, WATER_Y + 0.01, this.wz(y) - 0.1);
-        l.rotation.y = x + y;
-        this.board.add(l);
-        this.bobbers.push({ o: l, base: l.position.y, phase: x * 1.3 + y });
-      });
-    }
-  }
-
-  private async addMargin(x: number, y: number, r: () => number) {
-    const lv = this.lv;
-    const v = r();
-    const jitter = (r() - 0.5) * 0.3;
-    const jitter2 = (r() - 0.5) * 0.3;
-    // keep everything leaning away from the play area
-    const out = (n: number, max: number) => (n < 0 ? -0.2 : n >= max ? 0.2 : 0);
-    const px = this.wx(x) + jitter * 0.5 + out(x, lv?.W ?? 0);
-    const pz = this.wz(y) + jitter2 * 0.5 + out(y, lv?.H ?? 0);
-    const name =
-      v < 0.28
-        ? r() < 0.5
-          ? 'tree_oak'
-          : 'tree_default'
-        : v < 0.4
-          ? 'tree_cone'
-          : v < 0.55
-            ? 'plant_bush'
-            : v < 0.68
-              ? 'flower_yellowA'
-              : v < 0.78
-                ? 'rock_smallA'
-                : v < 0.86
-                  ? 'flower_redA'
-                  : '';
-    if (!name) return;
-    const behind = y < 0;
-    if (!behind && (name.startsWith('tree') || name === 'plant_bush')) return;
-    const scale = name.startsWith('tree') ? 0.9 + r() * 0.5 : 1.1 + r() * 0.4;
-    const o = fit(await instance(name), {});
-    o.scale.setScalar(scale);
-    o.position.set(px, -0.06, pz);
-    o.rotation.y = r() * Math.PI * 2;
-    this.board.add(o);
   }
 
   private walkable(x: number, y: number) {
@@ -480,7 +436,7 @@ export class VillageScene {
     const px = this.wx(x);
     const pz = this.wz(y);
     if (t === '#') return this.addHouse(px, pz, r);
-    if (t === 'H') return this.addHome(x, y, px, pz, lv);
+    if (t === 'H') return this.addHome(px, pz);
     if (t === 'M') return this.addMud(px, pz, r);
     if (t === 'K') return this.addBird(x, y, px, pz, lv);
     const c = clearance(t);
@@ -556,13 +512,7 @@ export class VillageScene {
     this.board.add(house);
   }
 
-  private async addHome(
-    x: number,
-    y: number,
-    px: number,
-    pz: number,
-    lv: Level
-  ) {
+  private addHome(px: number, pz: number) {
     const mat = new THREE.Mesh(
       new THREE.BoxGeometry(0.9, 0.04, 0.9),
       new THREE.MeshStandardMaterial({ color: 0xf3d27a, roughness: 1 })
@@ -607,58 +557,6 @@ export class VillageScene {
     gate.add(cap);
     gate.position.set(px, 0, pz - 0.4);
     this.board.add(gate);
-    // barn and farmer stand just outside the board so no walkable tile looks taken
-    const sides: [number, number][] = [
-      [0, 1],
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-    ];
-    const edge = sides.find(([dx, dy]) => {
-      const nx = x + dx;
-      const ny = y + dy;
-      return nx < 0 || ny < 0 || nx >= lv.W || ny >= lv.H;
-    });
-    if (!edge) return;
-    const [ex, ey] = edge;
-    const barn = new THREE.Group();
-    const walls = await Promise.all(
-      [0, 1, 2, 3].map(() => instance('town-wall-wood'))
-    );
-    walls.forEach((w, i) => {
-      w.rotation.y = (i * Math.PI) / 2;
-      barn.add(w);
-    });
-    const roof = await instance('town-roof-high-gable');
-    roof.position.y = 1;
-    barn.add(roof);
-    barn.scale.setScalar(0.5);
-    let fx: number;
-    let fz: number;
-    if (ey === 1) {
-      // front edge faces the camera: tuck the barn into a front corner so home stays in view
-      const side = x + 1 < lv.W ? 1 : -1;
-      barn.position.set(px + side * 1.1, -0.06, pz + 1.05);
-      fx = px + side * 0.42;
-      fz = pz + 0.86;
-    } else {
-      barn.position.set(px + ex * 1.15, -0.06, pz + ey * 1.15);
-      fx = px + ex * 0.86 + ey * 0.35;
-      fz = pz + ey * 0.86 + ex * 0.35;
-    }
-    this.board.add(barn);
-    const farmer = await skinnedInstance('farmer');
-    const f = fit(farmer.root, { height: 0.62 });
-    f.position.set(fx, -0.06, fz);
-    f.lookAt(px, -0.06, pz);
-    this.board.add(f);
-    const mixer = new THREE.AnimationMixer(farmer.root);
-    const idle =
-      farmer.animations.find((a) => a.name.endsWith('|Idle_Neutral')) ??
-      farmer.animations[0];
-    if (idle) mixer.clipAction(idle).play();
-    this.mixers.push(mixer);
-    this.board.userData.farmer = { obj: f, mixer, clips: farmer.animations };
   }
 
   private async addMud(px: number, pz: number, r: () => number) {
