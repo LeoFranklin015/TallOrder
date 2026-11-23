@@ -110,39 +110,6 @@ export const ownMaterials = (
   return mats;
 };
 
-export const ITEM_MODEL: Record<string, string> = {
-  mayor: 'mayor',
-  goose: 'goose',
-  cake: 'food-cake-birthday',
-  pie: 'food-pie',
-  melon: 'food-watermelon',
-  cheese: 'food-cheese',
-  milk: 'food-carton',
-  jam: 'food-honey',
-  bread: 'food-loaf',
-  egg: 'food-egg',
-  fish: 'food-fish',
-  apple: 'food-apple',
-  boot: 'boots',
-};
-
-export const ITEM_LABEL: Record<string, string> = {
-  mayor: 'the mayor',
-  goose: 'the goose',
-  cake: 'the cake',
-  pie: 'the pie',
-  melon: 'the melon',
-  cheese: 'the cheese',
-  milk: 'the milk',
-  jam: 'the jam',
-  bread: 'the bread',
-  egg: 'the eggs',
-  fish: 'the fish',
-  hat: 'the straw hat',
-  apple: 'the apple',
-  boot: 'the boot',
-};
-
 /** A wooden crate of height h, tinted by value, with its value painted on every side. */
 export const crateObject = async (
   value: number,

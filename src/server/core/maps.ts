@@ -70,7 +70,7 @@ const twistOf = (spec: LevelSpec, author: string): TwistInfo => {
   if (spec.rules.gooseOnTop)
     return {
       name: 'Community map',
-      rule: `${by} The goose rides on top.`,
+      rule: `${by} Nothing goes on the red crate.`,
       icon: 'goose',
     };
   if (/\bK\b/.test(tiles))

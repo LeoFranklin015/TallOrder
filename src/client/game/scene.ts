@@ -18,12 +18,6 @@ import {
 } from './assets';
 import { disposeSprite, flatLabel, labelSprite } from './labels';
 
-export type Carrier = 'truck' | 'forklift' | 'porter' | 'robot';
-const CARRIERS: readonly Carrier[] = ['truck', 'forklift', 'porter', 'robot'];
-const carrierFromUrl = (): Carrier => {
-  const q = new URLSearchParams(window.location.search).get('carrier');
-  return CARRIERS.find((c) => c === q) ?? 'truck';
-};
 const TRUCK_BED = 0.42;
 const TRUCK_BED_Z = -0.2;
 import { ease, Tweens } from './tween';
@@ -94,8 +88,8 @@ export class VillageScene {
   private currentAction: THREE.AnimationAction | null = null;
   private back = 0.45;
   private backZ = 0;
-  private carrier: Carrier = carrierFromUrl();
-  private animAlias: Record<string, string> = {};
+  /** The truck is always seen side-on: 1 faces right, -1 faces left. */
+  private facing = 1;
   private stackRoot = new THREE.Group();
   private markers: { g: THREE.Group; arrow: THREE.MeshBasicMaterial }[] = [];
   private markersOn = true;
@@ -484,7 +478,7 @@ export class VillageScene {
       g.add(coin);
       g.userData.coin = coin;
       if (lv.spec.rules.gooseOnTop && it.id !== 'goose') {
-        const tag = labelSprite('honk!', 0.2, { bg: '#FFF6E5', font: 56 });
+        const tag = labelSprite('fragile!', 0.2, { bg: '#FFF6E5', font: 56 });
         tag.position.set(0.25, itemTop + 0.44, 0);
         tag.visible = false;
         g.add(tag);
@@ -719,57 +713,8 @@ export class VillageScene {
 
   private async buildDonkey() {
     this.donkey.clear();
-    this.donkeyMixer = null;
-    this.donkeyActions.clear();
-    this.currentAction = null;
-    this.animAlias = {};
     this.backZ = 0;
-    const kind = this.carrier;
-    if (kind === 'truck') return this.buildTruck();
-    if (kind === 'forklift') return this.buildForklift();
-    if (kind === 'porter' || kind === 'robot') return this.buildWalker(kind);
-    const d = await skinnedInstance('donkey');
-    const coat: Record<string, number> = {
-      Main: 0x9a8574,
-      Main_Light: 0xeadfce,
-      Main_Dark: 0x5a4334,
-      Hair: 0x4a3426,
-      Muzzle: 0xd8c2ad,
-      Hooves: 0x3b2f2a,
-    };
-    d.root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const list = Array.isArray(o.material) ? o.material : [o.material];
-      const mats = list.map((m) => {
-        const c = m.clone();
-        const hex = coat[c.name];
-        if (hex !== undefined && c instanceof THREE.MeshStandardMaterial) {
-          c.color.setHex(hex);
-          c.roughness = 0.85;
-        }
-        return c;
-      });
-      o.material = Array.isArray(o.material) ? mats : (mats[0] ?? o.material);
-    });
-    const f = fit(d.root, { depth: 1.1 });
-    const size = f.userData.size;
-    const h = size instanceof THREE.Vector3 ? size.y : 0.7;
-    this.back = h * 0.62;
-    this.donkey.add(f);
-    const blanket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.03, 0.3),
-      new THREE.MeshStandardMaterial({ color: 0xd9534f, roughness: 0.9 })
-    );
-    blanket.position.set(0, this.back - 0.01, -0.02);
-    blanket.castShadow = true;
-    this.donkey.add(blanket);
-    this.donkeyMixer = new THREE.AnimationMixer(d.root);
-    this.donkeyActions.clear();
-    for (const clip of d.animations) {
-      if (clip.name.includes('|')) continue;
-      this.donkeyActions.set(clip.name, this.donkeyMixer.clipAction(clip));
-    }
-    this.playAnim('Idle');
+    await this.buildTruck();
   }
 
   private async buildTruck() {
@@ -777,112 +722,13 @@ export class VillageScene {
     const size = t.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : 0.5;
     this.donkey.add(t);
+    this.donkey.rotation.y = this.facing * (Math.PI / 2);
     this.back = h * TRUCK_BED;
     this.backZ = TRUCK_BED_Z;
   }
 
-  private buildForklift() {
-    const mat = (color: number) =>
-      new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
-    const yellow = mat(0xf2b632);
-    const dark = mat(0x3d3a40);
-    const steel = mat(0xa7adb5);
-    const g = new THREE.Group();
-    const box = (
-      m: THREE.Material,
-      w: number,
-      h: number,
-      d: number,
-      x: number,
-      y: number,
-      z: number
-    ) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      b.position.set(x, y, z);
-      b.castShadow = true;
-      b.receiveShadow = true;
-      g.add(b);
-    };
-    box(yellow, 0.46, 0.24, 0.5, 0, 0.2, -0.06);
-    box(dark, 0.48, 0.2, 0.14, 0, 0.18, -0.36);
-    box(dark, 0.2, 0.08, 0.18, 0, 0.36, -0.1);
-    box(dark, 0.18, 0.2, 0.05, 0, 0.46, -0.2);
-    for (const x of [-0.2, 0.2])
-      for (const z of [0.1, -0.28]) box(dark, 0.03, 0.36, 0.03, x, 0.5, z);
-    box(yellow, 0.46, 0.04, 0.44, 0, 0.69, -0.09);
-    for (const x of [-0.15, 0.15]) box(dark, 0.045, 0.95, 0.05, x, 0.5, 0.22);
-    box(dark, 0.36, 0.04, 0.05, 0, 0.96, 0.22);
-    box(steel, 0.36, 0.16, 0.03, 0, 0.14, 0.26);
-    for (const x of [-0.11, 0.11]) box(steel, 0.06, 0.03, 0.4, x, 0.05, 0.46);
-    const wheel = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 18);
-    wheel.rotateZ(Math.PI / 2);
-    for (const x of [-0.25, 0.25])
-      for (const z of [0.1, -0.26]) {
-        const w = new THREE.Mesh(wheel, mat(0x242326));
-        w.position.set(x, 0.1, z);
-        w.castShadow = true;
-        g.add(w);
-      }
-    this.donkey.add(g);
-    this.back = 0.07;
-    this.backZ = 0.46;
-  }
-
-  private async buildWalker(kind: 'porter' | 'robot') {
-    const d = await skinnedInstance(kind);
-    const f = fit(d.root, { height: 0.8 });
-    const size = f.userData.size;
-    const h = size instanceof THREE.Vector3 ? size.y : 0.8;
-    this.donkey.add(f);
-    if (kind === 'porter') {
-      // a wooden carrying frame on his back, crates ride on its shelf above his head
-      const wood = new THREE.MeshStandardMaterial({
-        color: 0x9a6a3c,
-        roughness: 0.9,
-      });
-      for (const x of [-0.13, 0.13]) {
-        const pole = new THREE.Mesh(
-          new THREE.BoxGeometry(0.035, h * 0.75, 0.035),
-          wood
-        );
-        pole.position.set(x, h * 0.6, -0.17);
-        pole.castShadow = true;
-        this.donkey.add(pole);
-      }
-      const shelf = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 0.035, 0.36),
-        wood
-      );
-      shelf.position.set(0, h * 0.98, -0.1);
-      shelf.castShadow = true;
-      this.donkey.add(shelf);
-      this.back = h * 0.98 + 0.02;
-      this.backZ = -0.1;
-    } else {
-      const tray = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.2, 0.2, 0.03, 24),
-        new THREE.MeshStandardMaterial({ color: 0x5c6b7a, roughness: 0.6 })
-      );
-      tray.position.y = h + 0.015;
-      tray.castShadow = true;
-      this.donkey.add(tray);
-      this.back = h + 0.03;
-    }
-    this.donkeyMixer = new THREE.AnimationMixer(d.root);
-    for (const clip of d.animations)
-      this.donkeyActions.set(clip.name, this.donkeyMixer.clipAction(clip));
-    this.animAlias = {
-      Idle: 'idle',
-      Walk: 'walk',
-      Idle_Headlow: 'idle',
-      Idle_HitReact_Left: 'emote-no',
-      Jump_toIdle: 'jump',
-    };
-    this.playAnim('Idle');
-  }
-
   private playAnim(name: string, once = false, fade = 0.15) {
-    const a = this.donkeyActions.get(this.animAlias[name] ?? name);
+    const a = this.donkeyActions.get(name);
     if (!a || a === this.currentAction) return;
     a.reset();
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
@@ -955,7 +801,7 @@ export class VillageScene {
     return this.back + this.stackObjs.length * SLOT;
   }
 
-  /** Red outline on items a neighbouring clearance would knock off, honk tags on Goose Day. */
+  /** Red outline on items a neighbouring clearance would knock off, fragile tags on Fragile Day. */
   /** Show or hide the tappable move arrows (hidden during tutorials, cards and animations). */
   setMarkers(on: boolean) {
     this.markersOn = on;
@@ -1069,7 +915,9 @@ export class VillageScene {
     const dur = mud ? 260 : 150;
     const dx = s.x - prev.x;
     const dz = s.y - prev.y;
-    const targetYaw = Math.atan2(dx, dz);
+    if (dx) this.facing = Math.sign(dx);
+    // vertical moves only steer the nose a little, so the truck stays side-on to the camera
+    const targetYaw = this.facing * (Math.PI / 2 - 0.25 * dz);
     const startYaw = this.donkey.rotation.y;
     let dy = targetYaw - startYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
@@ -1222,8 +1070,8 @@ export class VillageScene {
     const it = lv.itemAt.get(`${s.x},${s.y}`);
     const tileObj = it ? this.itemObjs.get(it.bit) : undefined;
     const goose = this.stackObjs[this.stackObjs.length - 1];
-    sfx.honk();
-    const bubble = labelSprite('HONK!', 0.3, { bg: '#FFFFFF', font: 64 });
+    sfx.bonk();
+    const bubble = labelSprite('FRAGILE!', 0.3, { bg: '#FFFFFF', font: 64 });
     bubble.position.set(
       this.donkey.position.x + 0.3,
       this.stackTopY() + 0.35,

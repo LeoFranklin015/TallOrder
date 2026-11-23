@@ -7,12 +7,12 @@ export type ThumbKey = string;
 const builders: Record<string, () => Promise<THREE.Object3D>> = {
   'twist:bridge': async () => fit(await instance('bridge_wood'), { width: 1 }),
   'twist:bridges': async () => fit(await instance('bridge_wood'), { width: 1 }),
-  'twist:goose': async () => fit(await instance('goose'), { height: 1 }),
+  'twist:goose': async () => itemObject('goose', 1),
   'twist:bird': async () => fit(await instance('pigeon'), { height: 1 }),
   'twist:stall': async () =>
     fit(await instance('town-stall-red'), { height: 1 }),
   farmer: async () => fit(await posedInstance('farmer', 'Idle'), { height: 1 }),
-  donkey: async () => fit(await posedInstance('donkey', 'Idle'), { height: 1 }),
+  donkey: async () => fit(await instance('truck'), { width: 1 }),
 };
 
 let renderer: THREE.WebGLRenderer | null = null;

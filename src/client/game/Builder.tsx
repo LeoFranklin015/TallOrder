@@ -481,7 +481,7 @@ export const Builder = (p: { loggedIn: boolean; onClose: () => void }) => {
               setDraft((d) => ({ ...d, gooseOnTop: e.target.checked }))
             }
           />
-          Goose rule: anything put on the goose gets honked off
+          Fragile rule: nothing can go on top of the red crate
         </label>
       </div>
 
@@ -511,7 +511,7 @@ export const Builder = (p: { loggedIn: boolean; onClose: () => void }) => {
         {current?.ok && (!tested || !nameOk) && (
           <p className="mt-1.5 text-center text-[12px] font-bold text-ink-soft">
             {!tested
-              ? 'Get Biscuit home once to unlock posting.'
+              ? 'Get the truck home once to unlock posting.'
               : 'Give your map a name.'}
           </p>
         )}

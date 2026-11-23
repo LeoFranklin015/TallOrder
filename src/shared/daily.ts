@@ -47,8 +47,8 @@ export const TWISTS: readonly TwistInfo[] = [
     icon: 'bridges',
   },
   {
-    name: 'Goose Day',
-    rule: 'The goose rides on top. Anything you put on her gets honked off.',
+    name: 'Fragile Day',
+    rule: 'The red crate is fragile. Nothing can go on top of it.',
     icon: 'goose',
   },
   { name: 'Bird Day', rule: 'Birds steal your top item.', icon: 'bird' },
@@ -85,12 +85,11 @@ export type RunSummary = {
 
 export const farmerLine = (r: RunSummary): string => {
   const perfect = r.haul >= r.bestHaul;
-  if (perfect && r.crown)
-    return 'Not a single crumb lost. Biscuit, you legend.';
+  if (perfect && r.crown) return 'Not a single crate lost. Perfect run.';
   if (perfect) return 'Everything I wanted. Have a carrot.';
-  if (r.stack.includes('mayor'))
-    return 'Why is the mayor on there? Never mind, he looks happy.';
-  if (r.stack.includes('goose')) return 'You brought the goose. Brave.';
+  if (r.stack.includes('mayor')) return 'The gold crate made it home.';
+  if (r.stack.includes('goose'))
+    return 'The fragile crate made it home in one piece.';
   if (r.stack.length === 1 && r.stack[0] === 'boot')
     return 'A boot. Wonderful. Just what I asked for.';
   if (r.stack.length === 0) return 'Nice walk though.';
@@ -117,23 +116,24 @@ export const shareText = (o: {
     `🫏 ${'▮'.repeat(o.stackSize) || '·'} (stack of ${o.stackSize})`,
   ].join('\n\n');
 
-export const ITEM_NAMES: Record<string, string> = {
-  mayor: 'the mayor',
-  goose: 'the goose',
-  cake: 'the cake',
-  pie: 'the pie',
-  melon: 'the melon',
-  cheese: 'the cheese',
-  milk: 'the milk',
-  jam: 'the jam',
-  bread: 'the bread',
-  egg: 'the eggs',
-  fish: 'the fish',
-  hat: 'the straw hat',
-  apple: 'the apple',
-  boot: 'the boot',
+const ITEM_VALUES: Record<string, number> = {
+  mayor: 5,
+  goose: 3,
+  melon: 3,
+  cake: 2,
+  pie: 2,
+  cheese: 2,
+  bread: 2,
+  hat: 1,
+  jam: 1,
+  milk: 1,
+  egg: 1,
+  fish: 1,
+  apple: 1,
+  boot: 0,
 };
-export const itemName = (id: string): string => ITEM_NAMES[id] ?? `the ${id}`;
+export const itemName = (id: string): string =>
+  id === 'goose' ? 'the fragile crate' : `the ${ITEM_VALUES[id] ?? 1} crate`;
 
 export const mapShareText = (o: {
   name: string;
