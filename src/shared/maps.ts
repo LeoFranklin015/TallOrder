@@ -113,7 +113,7 @@ export const draftSpec = (d: MapDraft, id = 'draft'): LevelSpec | string => {
   )
     return `Daylight must be ${LIMITS.minSteps}–${LIMITS.maxSteps}.`;
   if (d.gooseOnTop && !items.goose)
-    return 'Goose rule needs a goose on the map.';
+    return 'Fragile rule needs a red crate on the map.';
   return {
     id,
     title: cleanName(d.name) || 'Untitled',
@@ -141,7 +141,7 @@ export const checkDraft = (d: MapDraft, id = 'draft'): MapCheck => {
       };
     throw e;
   }
-  if (!sol) return { ok: false, error: 'Biscuit can’t get home in time.' };
+  if (!sol) return { ok: false, error: 'The truck can’t get home in time.' };
   if (sol.haul === 0)
     return {
       ok: false,

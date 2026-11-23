@@ -197,7 +197,7 @@ export const replay = (lv: Level, route: string): ReplayResult => {
     };
   }
   if (s.over === 'sunset')
-    return { ok: false, error: 'sunset: the donkey never got home' };
+    return { ok: false, error: 'sunset: the truck never got home' };
   return { ok: false, error: 'run not finished' };
 };
 

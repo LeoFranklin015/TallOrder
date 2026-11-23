@@ -75,7 +75,7 @@ export const yesterdayText = async (abs: number): Promise<string> => {
   ]);
   const head = `**Yesterday's best haulers** (Tall Order #${dayNo} · ${twistFor(abs).name})`;
   if (!lb.top.length)
-    return `${head}\n\nNobody made it home yesterday. Today's donkey is waiting.`;
+    return `${head}\n\nNobody made it home yesterday. Today's truck is waiting.`;
   const rows = lb.top
     .slice(0, 3)
     .map(

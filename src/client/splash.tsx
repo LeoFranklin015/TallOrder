@@ -111,7 +111,7 @@ export const Splash = () => {
           ) : isMap ? (
             'Play this map'
           ) : (
-            'Load the donkey'
+            'Load the truck'
           )}
         </button>
         <div className="mt-2 flex items-center justify-between text-[12px] font-extrabold text-ink-soft">

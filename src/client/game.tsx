@@ -41,7 +41,7 @@ const HOWTO_CAPTIONS: [number, string][] = [
 ];
 const WARMUP_CAPTION = [
   'Grab both, come home.',
-  'Bring the mayor home. Careful under the bridge.',
+  'Bring the gold 5 crate home. Careful under the bridge.',
 ];
 
 const Caption = ({ text, sub }: { text: string; sub?: string }) => (
@@ -179,7 +179,7 @@ export const App = () => {
       if (!spec) return;
       const haul = haulOf(new Level(spec), f.state.stack);
       if (phase.i === 1 && !f.state.stack.includes('mayor')) {
-        setWarmupMsg('Try grabbing the mayor first.');
+        setWarmupMsg('Try grabbing the 5 crate first.');
         return;
       }
       setWarmupMsg(haul > 0 ? 'Nice hauling!' : 'Home!');

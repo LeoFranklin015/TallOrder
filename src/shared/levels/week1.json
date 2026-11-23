@@ -90,7 +90,7 @@
   },
   {
     "id": "wed",
-    "title": "Goose Day",
+    "title": "Fragile Day",
     "twist": "gooseOnTop",
     "rules": {
       "gooseOnTop": true
