@@ -17,6 +17,15 @@ import {
   skinnedInstance,
 } from './assets';
 import { disposeSprite, flatLabel, labelSprite } from './labels';
+
+export type Carrier = 'truck' | 'forklift' | 'porter' | 'robot';
+const CARRIERS: readonly Carrier[] = ['truck', 'forklift', 'porter', 'robot'];
+const carrierFromUrl = (): Carrier => {
+  const q = new URLSearchParams(window.location.search).get('carrier');
+  return CARRIERS.find((c) => c === q) ?? 'truck';
+};
+const TRUCK_BED = 0.42;
+const TRUCK_BED_Z = -0.2;
 import { ease, Tweens } from './tween';
 import { buzz, sfx } from './audio';
 
@@ -84,6 +93,9 @@ export class VillageScene {
   private donkeyActions = new Map<string, THREE.AnimationAction>();
   private currentAction: THREE.AnimationAction | null = null;
   private back = 0.45;
+  private backZ = 0;
+  private carrier: Carrier = carrierFromUrl();
+  private animAlias: Record<string, string> = {};
   private stackRoot = new THREE.Group();
   private markers: { g: THREE.Group; arrow: THREE.MeshBasicMaterial }[] = [];
   private markersOn = true;
@@ -455,7 +467,7 @@ export class VillageScene {
       pedestal.receiveShadow = true;
       const g = new THREE.Group();
       g.add(pedestal);
-      const obj = await boardItem(it.id);
+      const obj = await boardItem(it.id, value);
       obj.userData.mats = ownMaterials(obj);
       g.add(obj);
       g.position.set(px, 0.06, pz);
@@ -707,6 +719,15 @@ export class VillageScene {
 
   private async buildDonkey() {
     this.donkey.clear();
+    this.donkeyMixer = null;
+    this.donkeyActions.clear();
+    this.currentAction = null;
+    this.animAlias = {};
+    this.backZ = 0;
+    const kind = this.carrier;
+    if (kind === 'truck') return this.buildTruck();
+    if (kind === 'forklift') return this.buildForklift();
+    if (kind === 'porter' || kind === 'robot') return this.buildWalker(kind);
     const d = await skinnedInstance('donkey');
     const coat: Record<string, number> = {
       Main: 0x9a8574,
@@ -751,8 +772,117 @@ export class VillageScene {
     this.playAnim('Idle');
   }
 
+  private async buildTruck() {
+    const t = fit(await instance('truck'), { depth: 1.12 });
+    const size = t.userData.size;
+    const h = size instanceof THREE.Vector3 ? size.y : 0.5;
+    this.donkey.add(t);
+    this.back = h * TRUCK_BED;
+    this.backZ = TRUCK_BED_Z;
+  }
+
+  private buildForklift() {
+    const mat = (color: number) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+    const yellow = mat(0xf2b632);
+    const dark = mat(0x3d3a40);
+    const steel = mat(0xa7adb5);
+    const g = new THREE.Group();
+    const box = (
+      m: THREE.Material,
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number
+    ) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      b.position.set(x, y, z);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      g.add(b);
+    };
+    box(yellow, 0.46, 0.24, 0.5, 0, 0.2, -0.06);
+    box(dark, 0.48, 0.2, 0.14, 0, 0.18, -0.36);
+    box(dark, 0.2, 0.08, 0.18, 0, 0.36, -0.1);
+    box(dark, 0.18, 0.2, 0.05, 0, 0.46, -0.2);
+    for (const x of [-0.2, 0.2])
+      for (const z of [0.1, -0.28]) box(dark, 0.03, 0.36, 0.03, x, 0.5, z);
+    box(yellow, 0.46, 0.04, 0.44, 0, 0.69, -0.09);
+    for (const x of [-0.15, 0.15]) box(dark, 0.045, 0.95, 0.05, x, 0.5, 0.22);
+    box(dark, 0.36, 0.04, 0.05, 0, 0.96, 0.22);
+    box(steel, 0.36, 0.16, 0.03, 0, 0.14, 0.26);
+    for (const x of [-0.11, 0.11]) box(steel, 0.06, 0.03, 0.4, x, 0.05, 0.46);
+    const wheel = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 18);
+    wheel.rotateZ(Math.PI / 2);
+    for (const x of [-0.25, 0.25])
+      for (const z of [0.1, -0.26]) {
+        const w = new THREE.Mesh(wheel, mat(0x242326));
+        w.position.set(x, 0.1, z);
+        w.castShadow = true;
+        g.add(w);
+      }
+    this.donkey.add(g);
+    this.back = 0.07;
+    this.backZ = 0.46;
+  }
+
+  private async buildWalker(kind: 'porter' | 'robot') {
+    const d = await skinnedInstance(kind);
+    const f = fit(d.root, { height: 0.8 });
+    const size = f.userData.size;
+    const h = size instanceof THREE.Vector3 ? size.y : 0.8;
+    this.donkey.add(f);
+    if (kind === 'porter') {
+      // a wooden carrying frame on his back, crates ride on its shelf above his head
+      const wood = new THREE.MeshStandardMaterial({
+        color: 0x9a6a3c,
+        roughness: 0.9,
+      });
+      for (const x of [-0.13, 0.13]) {
+        const pole = new THREE.Mesh(
+          new THREE.BoxGeometry(0.035, h * 0.75, 0.035),
+          wood
+        );
+        pole.position.set(x, h * 0.6, -0.17);
+        pole.castShadow = true;
+        this.donkey.add(pole);
+      }
+      const shelf = new THREE.Mesh(
+        new THREE.BoxGeometry(0.4, 0.035, 0.36),
+        wood
+      );
+      shelf.position.set(0, h * 0.98, -0.1);
+      shelf.castShadow = true;
+      this.donkey.add(shelf);
+      this.back = h * 0.98 + 0.02;
+      this.backZ = -0.1;
+    } else {
+      const tray = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.2, 0.03, 24),
+        new THREE.MeshStandardMaterial({ color: 0x5c6b7a, roughness: 0.6 })
+      );
+      tray.position.y = h + 0.015;
+      tray.castShadow = true;
+      this.donkey.add(tray);
+      this.back = h + 0.03;
+    }
+    this.donkeyMixer = new THREE.AnimationMixer(d.root);
+    for (const clip of d.animations)
+      this.donkeyActions.set(clip.name, this.donkeyMixer.clipAction(clip));
+    this.animAlias = {
+      Idle: 'idle',
+      Walk: 'walk',
+      Idle_Headlow: 'idle',
+      Idle_HitReact_Left: 'emote-no',
+      Jump_toIdle: 'jump',
+    };
+    this.playAnim('Idle');
+  }
+
   private playAnim(name: string, once = false, fade = 0.15) {
-    const a = this.donkeyActions.get(name);
+    const a = this.donkeyActions.get(this.animAlias[name] ?? name);
     if (!a || a === this.currentAction) return;
     a.reset();
     a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
@@ -795,21 +925,8 @@ export class VillageScene {
 
   private async makeStackItem(id: string): Promise<THREE.Group> {
     const g = new THREE.Group();
-    const obj = await itemObject(id, SLOT * 1.15);
+    const obj = await itemObject(id, SLOT * 0.97, this.lv?.value(id));
     const mats = ownMaterials(obj);
-    const size = obj.userData.size;
-    const h = size instanceof THREE.Vector3 ? size.y : SLOT;
-    if (h < SLOT * 0.75) {
-      // flat items ride on a little crate so every slot is the same height
-      const crate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, SLOT - h, 0.32),
-        new THREE.MeshStandardMaterial({ color: 0xc89462, roughness: 0.9 })
-      );
-      crate.position.y = (SLOT - h) / 2;
-      crate.castShadow = true;
-      g.add(crate);
-      obj.position.y = SLOT - h;
-    }
     g.add(obj);
     g.userData.id = id;
     g.userData.mats = mats;
@@ -828,7 +945,7 @@ export class VillageScene {
       o.position.set(
         jx + Math.sin(sway) * SLOT * i * 0.5,
         this.back + i * SLOT,
-        0
+        this.backZ
       );
       o.rotation.set(0, tilt * 4, tilt + sway * 0.6);
     });

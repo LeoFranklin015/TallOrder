@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { MAP_ITEMS } from '../../shared/maps';
+import { crateTint, isFragile } from './crates';
+import { flatLabel } from './labels';
 
 export type Model = {
   scene: THREE.Object3D;
@@ -140,78 +143,91 @@ export const ITEM_LABEL: Record<string, string> = {
   boot: 'the boot',
 };
 
-const strawHat = (): THREE.Object3D => {
-  const g = new THREE.Group();
-  const straw = new THREE.MeshStandardMaterial({
-    color: 0xe9c46a,
-    roughness: 0.9,
-  });
-  const band = new THREE.MeshStandardMaterial({
-    color: 0xd9534f,
-    roughness: 0.8,
-  });
-  const brim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.5, 0.5, 0.06, 20),
-    straw
-  );
-  const crown = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.26, 0.3, 0.3, 20),
-    straw
-  );
-  crown.position.y = 0.18;
-  const ribbon = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.305, 0.305, 0.08, 20),
-    band
-  );
-  ribbon.position.y = 0.08;
-  g.add(brim, crown, ribbon);
-  g.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.castShadow = true;
-  });
-  return g;
-};
-
-/** An item scaled to sit in one stack slot (slot height h). */
-export const itemObject = async (
-  id: string,
+/** A wooden crate of height h, tinted by value, with its value painted on every side. */
+export const crateObject = async (
+  value: number,
+  fragile: boolean,
   h: number
 ): Promise<THREE.Group> => {
-  const w = h * 1.7;
-  if (id === 'hat') return fit(strawHat(), { width: w * 0.9, height: h * 0.6 });
-  if (id === 'mayor') {
-    const body = await posedInstance('mayor', 'idle');
-    const hat = fit(await instance('tophat'), { width: 0.32 });
-    const g = new THREE.Group();
-    const fb = fit(body, { height: 1 });
-    g.add(fb);
-    hat.position.y = (fb.userData.size?.y ?? 1) * 0.97;
-    hat.rotation.y = 0.2;
-    g.add(hat);
-    return fit(g, { height: h * 1.25, width: w });
+  const out = new THREE.Group();
+  const panel = new THREE.MeshStandardMaterial({
+    color: crateTint(value, fragile),
+    roughness: 0.85,
+  });
+  const wood = new THREE.MeshStandardMaterial({
+    color: 0x8a5a33,
+    roughness: 0.9,
+  });
+  const core = new THREE.Mesh(
+    new THREE.BoxGeometry(h * 0.94, h * 0.94, h * 0.94),
+    panel
+  );
+  core.position.y = h / 2;
+  out.add(core);
+  const t = h * 0.13;
+  const bar = (
+    w: number,
+    hh: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number
+  ) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), wood);
+    m.position.set(x, y, z);
+    out.add(m);
+  };
+  const e = (h - t) / 2;
+  for (const a of [-e, e])
+    for (const c of [-e, e]) {
+      bar(h, t, t, 0, h / 2 + a, c);
+      bar(t, h, t, a, h / 2, c);
+      bar(t, t, h, a, h / 2 + c, 0);
+    }
+  out.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  out.userData.size = new THREE.Vector3(h, h, h);
+  const sz = new THREE.Vector3(h, h, h);
+  for (let k = 0; k < 4; k++) {
+    const side = new THREE.Group();
+    const label = flatLabel(
+      fragile && k % 2 === 0 ? 'FRAGILE' : String(value),
+      fragile && k % 2 === 0 ? h * 0.28 : h * 0.52,
+      {
+        bg: fragile ? '#FFF6E5' : value >= 4 ? '#FFF1C2' : '#FFF6E5',
+        border: fragile ? '#9E2A22' : '#3B2F2A',
+        fg: fragile ? '#9E2A22' : '#3B2F2A',
+        round: !(fragile && k % 2 === 0),
+        font: 72,
+      }
+    );
+    label.rotation.x = Math.PI / 2;
+    label.position.set(0, sz.y / 2, sz.z * 0.47 + 0.004);
+    side.add(label);
+    side.rotation.y = (k * Math.PI) / 2;
+    out.add(side);
   }
-  if (id === 'goose') {
-    const goose = await instance('goose');
-    return fit(goose, { height: h * 1.2, width: w });
-  }
-  const model = ITEM_MODEL[id] ?? 'food-apple';
-  return fit(await instance(model), { width: w, height: h, depth: w });
+  return out;
 };
 
-/** An item as it waits on the board: big, upright, flat foods tilted up toward the camera. */
-export const boardItem = async (id: string): Promise<THREE.Group> => {
-  const base = await itemObject(id, 0.5);
-  const size = base.userData.size;
-  const g = new THREE.Group();
-  if (
-    size instanceof THREE.Vector3 &&
-    size.y < Math.max(size.x, size.z) * 0.55
-  ) {
-    base.rotation.x = 0.95;
-    base.position.z = -size.z * 0.15;
-  }
-  g.add(base);
-  const out = fit(g, { height: 0.85, width: 0.95, depth: 0.95 });
+/** An item scaled to sit in one stack slot (slot height h). Every item is a crate. */
+export const itemObject = async (
+  id: string,
+  h: number,
+  value = MAP_ITEMS[id] ?? 1
+): Promise<THREE.Group> => crateObject(value, isFragile(id), h);
+
+/** An item as it waits on the board. */
+export const boardItem = async (
+  id: string,
+  value: number
+): Promise<THREE.Group> => {
+  const out = await itemObject(id, 0.52, value);
   const s = out.userData.size;
-  out.userData.top = s instanceof THREE.Vector3 ? s.y : 0.6;
+  out.userData.top = s instanceof THREE.Vector3 ? s.y : 0.52;
   return out;
 };

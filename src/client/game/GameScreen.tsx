@@ -54,7 +54,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     s.stack[s.stack.length - 1] === 'goose' &&
     s.itemsLeft !== 0
   )
-    tips.push('Goose on top: it honks off anything you pick up next.');
+    tips.push('Fragile crate on top: you can’t stack anything on it.');
   const [hx, hy] = lv.home;
   const toHome = Math.abs(s.x - hx) + Math.abs(s.y - hy);
   if (s.stack.length > 0 && s.daylight - toHome <= 2)
@@ -62,7 +62,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
   return tips[0] ?? null;
 };
 import { VillageScene } from './scene';
-import { thumbs } from './thumbs';
+import { crateCss, isFragile } from './crates';
 import { Icon } from './ui';
 import { isMuted, setMuted, sfx } from './audio';
 
@@ -101,18 +101,26 @@ const DIR_NAME: Record<Dir, string> = {
   R: 'right',
 };
 
+const crateName = (lv: Level, id: string): string =>
+  isFragile(id) ? 'the fragile crate' : `a ${lv.value(id)} crate`;
+
 const describe = (lv: Level, s: State, events: GameEvent[]): string => {
   const parts: string[] = [];
   for (const e of events) {
     if (e.t === 'pick')
-      parts.push(`Picked up ${itemName(e.item)}. Haul ${haulOf(lv, s.stack)}.`);
+      parts.push(
+        `Picked up ${crateName(lv, e.item)}. Haul ${haulOf(lv, s.stack)}.`
+      );
     else if (e.t === 'bonk')
       parts.push(
-        `Bonk! ${lv.tile(s.x, s.y).startsWith('T') ? 'A branch' : 'The bridge'} knocked off ${e.items.map(itemName).join(' and ')}.`
+        `Bonk! ${lv.tile(s.x, s.y).startsWith('T') ? 'A branch' : 'The bridge'} knocked off ${e.items.map((i) => crateName(lv, i)).join(' and ')}.`
       );
-    else if (e.t === 'bird') parts.push(`A bird stole ${itemName(e.item)}!`);
+    else if (e.t === 'bird')
+      parts.push(`A bird stole ${crateName(lv, e.item)}!`);
     else if (e.t === 'honk')
-      parts.push(`Honk! The goose sent ${itemName(e.item)} flying.`);
+      parts.push(
+        `Nothing goes on a fragile crate. ${crateName(lv, e.item)} stays behind.`
+      );
     else if (e.t === 'mud') parts.push('Squelch. Mud costs 2 steps.');
     else if (e.t === 'home') parts.push(`Home! Haul ${e.haul}.`);
     else if (e.t === 'sunset') parts.push('The sun set before you got home.');
@@ -150,7 +158,6 @@ export const GameScreen = (p: Props) => {
   const [hint, setHint] = useState<string | null>(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
-  const [icons, setIcons] = useState<Record<string, string>>({});
   const [shake, setShake] = useState(0);
   const warned = useRef(false);
   const s = hist[hist.length - 1] ?? startState(lv);
@@ -204,10 +211,6 @@ export const GameScreen = (p: Props) => {
       );
       setReadyKey(loadKey);
     });
-    void thumbs(
-      Object.keys(lv.spec.items).map((id) => `item:${id}`),
-      96
-    ).then((t) => live && setIcons(t));
     return () => {
       live = false;
     };
@@ -572,7 +575,6 @@ export const GameScreen = (p: Props) => {
           stack={s.stack}
           cutoff={cutoff}
           value={(id) => lv.value(id)}
-          icons={icons}
           haul={haul}
           best={p.best ?? null}
         />
@@ -653,14 +655,12 @@ const Tower = ({
   stack,
   cutoff,
   value,
-  icons,
   haul,
   best,
 }: {
   stack: readonly string[];
   cutoff: number | null;
   value: (id: string) => number;
-  icons: Record<string, string>;
   haul: number;
   best: number | null;
 }) => {
@@ -701,9 +701,12 @@ const Tower = ({
                   className={`relative grid h-11 shrink-0 place-items-center rounded-lg border-2 ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
                   title={itemName(id)}
                 >
-                  {icons[`item:${id}`] && (
-                    <img src={icons[`item:${id}`]} alt="" className="h-9 w-9" />
-                  )}
+                  <span
+                    className="grid h-8 w-9 place-items-center rounded-md border-2 border-[#6b4a2b] font-display text-[15px] font-semibold"
+                    style={{ background: crateCss(value(id), isFragile(id)) }}
+                  >
+                    {isFragile(id) ? '!' : value(id)}
+                  </span>
                   <span
                     className={`absolute -right-1 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 px-0.5 text-[10px] font-extrabold ${value(id) >= 4 ? 'border-[#7A4B00] bg-sun' : 'border-ink bg-paper'}`}
                   >

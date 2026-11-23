@@ -34,9 +34,9 @@ const TUT_KEY = 'tallorder-tutorial';
 const HOWTO_ROUTE = 'LURUUDDD';
 const HOWTO_CAPTIONS: [number, string][] = [
   [0, 'Walk onto things to pick them up.'],
-  [1, 'A boot, worth 0. It sits at the bottom of the stack.'],
+  [1, 'A 0 crate. It sits at the bottom of the stack.'],
   [3, 'You are 1 tall. The bridge is max 1 tall, so you fit.'],
-  [5, 'The mayor (5) went on top. Now you are 2 tall: too tall!'],
+  [5, 'The 5 crate went on top. Now you are 2 tall: too tall!'],
   [6, 'Bonk! The top one fell off. You only score what gets home.'],
 ];
 const WARMUP_CAPTION = [
