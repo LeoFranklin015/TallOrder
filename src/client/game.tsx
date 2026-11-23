@@ -34,9 +34,10 @@ const TUT_KEY = 'tallorder-tutorial';
 const HOWTO_ROUTE = 'LURUUDDD';
 const HOWTO_CAPTIONS: [number, string][] = [
   [0, 'Walk onto things to pick them up.'],
-  [3, 'Each new thing goes on top of the stack.'],
-  [5, 'This bridge fits 1. The top thing gets knocked off!'],
-  [6, "Get home before you run out of steps. You score what's on your back."],
+  [1, 'A boot, worth 0. It sits at the bottom of the stack.'],
+  [3, 'You are 1 tall. The bridge is max 1 tall, so you fit.'],
+  [5, 'The mayor (5) went on top. Now you are 2 tall: too tall!'],
+  [6, 'Bonk! The top one fell off. You only score what gets home.'],
 ];
 const WARMUP_CAPTION = [
   'Grab both, come home.',
@@ -289,7 +290,8 @@ export const App = () => {
     if (phase.k === 'howto') {
       autoplay = {
         route: HOWTO_ROUTE,
-        stepMs: 900,
+        stepMs: 1100,
+        pauseAt: { 1: 900, 3: 900, 5: 2200, 6: 1600 },
         onStep: (n: number) => {
           const c = [...HOWTO_CAPTIONS].reverse().find(([at]) => n >= at);
           if (c) setCaption(c[1]);
