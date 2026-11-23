@@ -68,7 +68,10 @@ const rand = (seed: number) => {
 export class VillageScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+  private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  private aspect = 1;
+  private badge: THREE.Sprite | null = null;
+  private badgeN = 0;
   private camTarget = new THREE.Vector3();
   private shake = 0;
   private tweens = new Tweens();
@@ -267,7 +270,7 @@ export class VillageScene {
     const w = this.canvas.clientWidth || 1;
     const h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.aspect = w / h;
     this.frame();
   }
 
@@ -282,44 +285,40 @@ export class VillageScene {
         for (const y of [-GROUND_H, z < 0 ? top : 0.4])
           pts.push(new THREE.Vector3(x, y, z));
     const cam = this.camera;
-    const dir = new THREE.Vector3(
-      0,
-      cam.aspect < 0.85 ? 1.95 : 1.5,
-      1
-    ).normalize();
-    const target = new THREE.Vector3(0, 0, 0);
-    let dist = 14;
-    const right = new THREE.Vector3();
-    const up = new THREE.Vector3();
+    // semi-3D: a fixed tilt with no perspective, so every tile is the same size
+    const dir = new THREE.Vector3(0, 1.7, 1).normalize();
+    const dist = 30;
+    cam.position.copy(dir).multiplyScalar(dist);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld(true);
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
     const p = new THREE.Vector3();
-    const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    for (let i = 0; i < 8; i++) {
-      cam.position.copy(target).addScaledVector(dir, dist);
-      cam.lookAt(target);
-      cam.updateMatrixWorld(true);
-      cam.updateProjectionMatrix();
-      let x0 = Infinity;
-      let x1 = -Infinity;
-      let y0 = Infinity;
-      let y1 = -Infinity;
-      for (const q of pts) {
-        p.copy(q).project(cam);
-        x0 = Math.min(x0, p.x);
-        x1 = Math.max(x1, p.x);
-        y0 = Math.min(y0, p.y);
-        y1 = Math.max(y1, p.y);
-      }
-      const ext = Math.max((x1 - x0) / 2 / 0.97, (y1 - y0) / 2 / 0.95);
-      const halfH = dist * tanV;
-      right.setFromMatrixColumn(cam.matrixWorld, 0);
-      up.setFromMatrixColumn(cam.matrixWorld, 1);
-      target.addScaledVector(right, ((x0 + x1) / 2) * halfH * cam.aspect);
-      target.addScaledVector(up, ((y0 + y1) / 2) * halfH);
-      dist *= ext;
+    for (const q of pts) {
+      p.copy(q).applyMatrix4(cam.matrixWorldInverse);
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
     }
+    let halfW = (x1 - x0) / 2 / 0.98;
+    let halfH = (y1 - y0) / 2 / 0.97;
+    if (halfW / halfH > this.aspect) halfH = halfW / this.aspect;
+    else halfW = halfH * this.aspect;
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const target = new THREE.Vector3()
+      .addScaledVector(right, (x0 + x1) / 2)
+      .addScaledVector(up, (y0 + y1) / 2);
     this.camTarget.copy(target);
     cam.position.copy(target).addScaledVector(dir, dist);
     cam.lookAt(target);
+    cam.left = -halfW;
+    cam.right = halfW;
+    cam.top = halfH;
+    cam.bottom = -halfH;
     cam.updateProjectionMatrix();
   }
 
@@ -351,7 +350,7 @@ export class VillageScene {
       roughness: 1,
     });
     const M = 4;
-    for (let y = -M; y < lv.H + M; y++) {
+    for (let y = -M - 6; y < lv.H + M + 4; y++) {
       for (let x = -M; x < lv.W + M; x++) {
         const inside = x >= 0 && y >= 0 && x < lv.W && y < lv.H;
         const t = inside ? lv.tile(x, y) : 'edge';
@@ -697,7 +696,7 @@ export class VillageScene {
       leaves.position.set(0.15, beamY + 0.1, 0);
       g.add(leaves);
     }
-    const sign = labelSprite(`fits ${c}`, 0.3, { bg: '#FFF6E5', font: 64 });
+    const sign = labelSprite(`max ${c} tall`, 0.3, { bg: '#FFF6E5', font: 64 });
     sign.position.set(0, beamY + 0.32, 0);
     g.add(sign);
     this.gateSigns.set(`${x},${y}`, sign);
@@ -851,6 +850,26 @@ export class VillageScene {
     const lv = this.lv;
     if (!lv) return;
     this.lastHint = s;
+    const n = s.over ? 0 : s.stack.length;
+    if (n !== this.badgeN || !this.badge !== !n) {
+      if (this.badge) {
+        this.scene.remove(this.badge);
+        disposeSprite(this.badge);
+      }
+      this.badge = n
+        ? labelSprite(`${n} tall`, 0.3, {
+            bg: '#3B2F2A',
+            fg: '#FFF6E5',
+            border: '#3B2F2A',
+            font: 60,
+          })
+        : null;
+      if (this.badge) {
+        this.badge.renderOrder = 10;
+        this.scene.add(this.badge);
+      }
+      this.badgeN = n;
+    }
     this.riskyGates.clear();
     if (!s.over)
       for (const [dx, dy] of Object.values(DIRS)) {
@@ -874,7 +893,6 @@ export class VillageScene {
       const inside = nx >= 0 && ny >= 0 && nx < lv.W && ny < lv.H;
       const cost = t === 'M' ? 2 : 1;
       const ok =
-        t !== 'H' &&
         this.markersOn &&
         inside &&
         !s.over &&
@@ -1337,6 +1355,11 @@ export class VillageScene {
     if (still) this.lean = 0;
     else this.lean += Math.sin(time * 1.7) * 0.0004 * this.stackObjs.length;
     this.stackRoot.position.copy(this.donkey.position);
+    this.badge?.position.set(
+      this.donkey.position.x,
+      this.donkey.position.y + this.stackTopY() + 0.3,
+      this.donkey.position.z
+    );
     this.ring.position.set(
       this.donkey.position.x,
       0.04,

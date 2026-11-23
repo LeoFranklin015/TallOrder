@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -40,7 +41,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     if (c !== null && s.stack.length > c) {
       const what = t[0] === 'B' ? 'Bridge' : 'Branch';
       tips.unshift(
-        `${what} fits ${c}. The red ${s.stack.length - c === 1 ? 'one falls' : 'ones fall'} off if you go under.`
+        `${what}: max ${c} tall. You're ${s.stack.length} tall, so the red ${s.stack.length - c === 1 ? 'one falls' : 'ones fall'} off.`
       );
     }
     const bird = lv.birdAt.get(`${nx},${ny}`);
@@ -82,6 +83,8 @@ type Props = {
   autoplay?: {
     route: string;
     stepMs: number;
+    /** Extra pause after the caption for step i shows. */
+    pauseAt?: Record<number, number>;
     onStep?: (i: number) => void;
     onDone?: () => void;
   } | null;
@@ -355,7 +358,7 @@ export const GameScreen = (p: Props) => {
         return;
       }
       auto.onStep?.(i);
-      await new Promise((ok) => setTimeout(ok, 380));
+      await new Promise((ok) => setTimeout(ok, 380 + (auto.pauseAt?.[i] ?? 0)));
       if (!live) return;
       await move(d);
       i++;
@@ -519,109 +522,60 @@ export const GameScreen = (p: Props) => {
         ) : null}
       </div>
 
-      {/* board */}
-      <div
-        className="relative min-h-0 flex-1 overflow-hidden rounded-[22px] mx-2 border-[2.5px] border-ink transition-[background] duration-700"
-        style={{ background: sky(f) }}
-      >
-        <canvas
-          ref={canvasRef}
-          className={`absolute inset-0 h-full w-full touch-none ${shake ? '' : ''}`}
-          aria-label="Village board"
-          role="img"
-        />
-        {!ready && (
-          <div className="absolute inset-0 grid place-items-center">
-            <div className="text-center">
-              <div className="trot text-4xl" aria-hidden="true">
-                🫏
+      {/* board + side-view stack tower */}
+      <div className="flex min-h-0 flex-1 gap-1.5 px-2">
+        <div
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[22px] border-[2.5px] border-ink transition-[background] duration-700"
+          style={{ background: sky(f) }}
+        >
+          <canvas
+            ref={canvasRef}
+            className={`absolute inset-0 h-full w-full touch-none ${shake ? '' : ''}`}
+            aria-label="Village board"
+            role="img"
+          />
+          {!ready && (
+            <div className="absolute inset-0 grid place-items-center">
+              <div className="text-center">
+                <div className="trot text-4xl" aria-hidden="true">
+                  🫏
+                </div>
+                <p className="mt-2 font-display font-medium">
+                  Loading the cart...
+                </p>
               </div>
-              <p className="mt-2 font-display font-medium">
-                Loading the cart...
+            </div>
+          )}
+          {p.caption}
+          {s.over === 'sunset' && (
+            <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
+              <p className="font-display text-lg font-semibold">
+                The sun set before you got home.
               </p>
+              <div className="mt-2 flex justify-center gap-2">
+                <button className="btn btn-sun px-5 py-2" onClick={undo}>
+                  Undo
+                </button>
+                <button
+                  className="btn btn-paper px-5 py-2"
+                  onClick={() => restart(true)}
+                >
+                  Start over
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-        {p.caption}
-        {s.over === 'sunset' && (
-          <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
-            <p className="font-display text-lg font-semibold">
-              The sun set before you got home.
-            </p>
-            <div className="mt-2 flex justify-center gap-2">
-              <button className="btn btn-sun px-5 py-2" onClick={undo}>
-                Undo
-              </button>
-              <button
-                className="btn btn-paper px-5 py-2"
-                onClick={() => restart(true)}
-              >
-                Start over
-              </button>
-            </div>
-          </div>
-        )}
-        {p.overlay}
-      </div>
+          )}
+          {p.overlay}
+        </div>
 
-      {/* stack strip: top item first, the ones a bridge would knock off in red */}
-      <div
-        className="flex shrink-0 items-end gap-2 px-3 pt-2"
-        aria-label="Your stack"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 pl-1 pt-2">
-          <span className="shrink-0 text-[11px] font-extrabold uppercase leading-none text-ink-soft">
-            Top
-          </span>
-          {s.stack.length === 0
-            ? [0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="h-9 w-12 shrink-0 rounded-xl border-2 border-dashed border-ink-soft/50"
-                  aria-hidden="true"
-                />
-              ))
-            : [...s.stack].reverse().map((id, j) => {
-                const i = s.stack.length - 1 - j;
-                const falls = cutoff !== null && i >= cutoff;
-                return (
-                  <span
-                    key={`${id}-${i}`}
-                    className={`relative flex h-9 shrink-0 items-center gap-0.5 rounded-xl border-2 pl-0.5 pr-1.5 text-[14px] font-extrabold ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
-                    title={itemName(id)}
-                  >
-                    {icons[`item:${id}`] ? (
-                      <img
-                        src={icons[`item:${id}`]}
-                        alt=""
-                        className="h-7 w-7"
-                      />
-                    ) : (
-                      <span className="h-7 w-7" />
-                    )}
-                    {lv.value(id)}
-                  </span>
-                );
-              })}
-          {s.stack.length === 0 && (
-            <span className="shrink-0 text-[12px] font-bold leading-tight text-ink-soft">
-              Walk onto things
-              <br />
-              to stack them
-            </span>
-          )}
-        </div>
-        <div className="shrink-0 pb-1 text-right leading-none">
-          <div className="font-display text-[22px] font-semibold tabular-nums">
-            {haul}
-            <span className="ml-0.5 text-[13px]">pts</span>
-          </div>
-          {p.best !== null && p.best !== undefined && (
-            <div className="mt-0.5 text-[11px] font-extrabold text-ink-soft">
-              best {p.best}
-            </div>
-          )}
-        </div>
+        <Tower
+          stack={s.stack}
+          cutoff={cutoff}
+          value={(id) => lv.value(id)}
+          icons={icons}
+          haul={haul}
+          best={p.best ?? null}
+        />
       </div>
 
       {/* controls */}
@@ -690,6 +644,80 @@ export const GameScreen = (p: Props) => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/** Biscuit's stack seen from the side, bottom up, with the next bridge's height drawn across it. */
+const Tower = ({
+  stack,
+  cutoff,
+  value,
+  icons,
+  haul,
+  best,
+}: {
+  stack: readonly string[];
+  cutoff: number | null;
+  value: (id: string) => number;
+  icons: Record<string, string>;
+  haul: number;
+  best: number | null;
+}) => {
+  const slots = Math.max(4, stack.length + 1, (cutoff ?? 0) + 1);
+  return (
+    <div
+      className="flex w-[64px] shrink-0 flex-col items-stretch"
+      aria-label={`Your stack: ${stack.length} tall, ${haul} points`}
+    >
+      <div className="rounded-xl border-2 border-ink bg-paper py-1 text-center leading-none">
+        <div className="font-display text-[22px] font-semibold tabular-nums">
+          {haul}
+        </div>
+        <div className="text-[10px] font-extrabold uppercase text-ink-soft">
+          {best !== null ? `best ${best}` : 'points'}
+        </div>
+      </div>
+      <div className="relative mt-1.5 flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-hidden rounded-xl border-2 border-ink bg-paper/70 p-1">
+        {Array.from({ length: slots }, (_, i) => {
+          const id = stack[i];
+          const falls = id !== undefined && cutoff !== null && i >= cutoff;
+          return (
+            <Fragment key={i}>
+              {cutoff !== null && i === cutoff && (
+                <div className="relative z-10 h-0 shrink-0" aria-hidden="true">
+                  <div className="absolute -inset-x-1 -top-[3px] border-t-[3px] border-dashed border-berry" />
+                  <span className="absolute -top-[19px] left-0 right-0 text-center">
+                    <span className="rounded bg-berry px-1 text-[10px] font-extrabold text-white">
+                      max {cutoff}
+                    </span>
+                  </span>
+                </div>
+              )}
+              {id === undefined ? (
+                <div className="h-11 shrink-0 rounded-lg border-2 border-dashed border-ink-soft/40" />
+              ) : (
+                <div
+                  className={`relative grid h-11 shrink-0 place-items-center rounded-lg border-2 ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
+                  title={itemName(id)}
+                >
+                  {icons[`item:${id}`] && (
+                    <img src={icons[`item:${id}`]} alt="" className="h-9 w-9" />
+                  )}
+                  <span
+                    className={`absolute -right-1 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 px-0.5 text-[10px] font-extrabold ${value(id) >= 4 ? 'border-[#7A4B00] bg-sun' : 'border-ink bg-paper'}`}
+                  >
+                    {value(id)}
+                  </span>
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
+      <div className="mt-1 text-center text-[10px] font-extrabold uppercase leading-tight text-ink-soft">
+        {stack.length} tall
+      </div>
     </div>
   );
 };
