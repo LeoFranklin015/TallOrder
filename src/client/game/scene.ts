@@ -718,7 +718,7 @@ export class VillageScene {
   }
 
   private async buildTruck() {
-    const t = fit(await instance('truck'), { depth: 1.12 });
+    const t = fit(await instance('truck'), { depth: 1.3 });
     const size = t.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : 0.5;
     this.donkey.add(t);
