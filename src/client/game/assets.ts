@@ -13,10 +13,22 @@ export type Model = {
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<Model>>();
 
+// Reddit's asset CDN sometimes answers 503 right after an upload; retry before giving up.
+const loadWithRetry = async (url: string, tries = 4) => {
+  for (let i = 1; ; i++) {
+    try {
+      return await loader.loadAsync(url);
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 300 * 2 ** i));
+    }
+  }
+};
+
 export const loadModel = (name: string): Promise<Model> => {
   let p = cache.get(name);
   if (!p) {
-    p = loader.loadAsync(`/models/${name}.glb`).then((g) => {
+    p = loadWithRetry(`/models/${name}.glb`).then((g) => {
       g.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.castShadow = true;
@@ -28,6 +40,7 @@ export const loadModel = (name: string): Promise<Model> => {
       });
       return { scene: g.scene, animations: g.animations };
     });
+    p.catch(() => cache.delete(name));
     cache.set(name, p);
   }
   return p;

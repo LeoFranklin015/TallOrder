@@ -450,7 +450,9 @@ export class VillageScene {
       }
     }
     tasks.push(this.buildDonkey());
-    await Promise.all(tasks);
+    await Promise.all(
+      tasks.map((t) => t.catch((e) => console.warn('board piece failed', e)))
+    );
     await this.snap(state);
     this.frame();
   }
@@ -849,13 +851,48 @@ export class VillageScene {
   }
 
   private async buildTruck() {
-    const t = fit(await instance('truck'), { depth: 1.3 });
+    const model = await instance('truck').catch(() => this.fallbackTruck());
+    const t = fit(model, { depth: 1.3 });
     const size = t.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : 0.5;
     this.donkey.add(t);
     this.donkey.rotation.y = Math.PI / 2;
     this.back = h * TRUCK_BED;
     this.backZ = TRUCK_BED_Z;
+  }
+
+  private fallbackTruck(): THREE.Object3D {
+    const g = new THREE.Group();
+    const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c });
+    const box = (
+      w: number,
+      h: number,
+      d: number,
+      c: number,
+      y: number,
+      z: number
+    ) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+      m.position.set(0, y, z);
+      m.castShadow = true;
+      g.add(m);
+    };
+    box(0.9, 0.18, 2, 0x5a4a42, 0.28, 0);
+    box(0.9, 0.55, 0.6, 0xe25b52, 0.64, 0.7);
+    box(0.92, 0.22, 0.4, 0xcfe9f7, 0.74, 0.86);
+    const wheel = new THREE.CylinderGeometry(0.2, 0.2, 0.14, 16);
+    wheel.rotateZ(Math.PI / 2);
+    for (const [x, z] of [
+      [-0.46, 0.65],
+      [0.46, 0.65],
+      [-0.46, -0.6],
+      [0.46, -0.6],
+    ] as const) {
+      const w = new THREE.Mesh(wheel, mat(0x2b2420));
+      w.position.set(x, 0.2, z);
+      g.add(w);
+    }
+    return g;
   }
 
   private playAnim(name: string, once = false, fade = 0.15) {
