@@ -56,6 +56,50 @@ type Particle = {
   fade: boolean;
 };
 
+const stripeTexture = (a: string, b: string, n: number, diag = true) => {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 32;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = b;
+    g.fillRect(0, 0, 256, 32);
+    g.fillStyle = a;
+    const w = 256 / n;
+    for (let i = -1; i < n + 1; i += 2) {
+      g.beginPath();
+      const sk = diag ? 14 : 0;
+      g.moveTo(i * w + sk, 0);
+      g.lineTo((i + 1) * w + sk, 0);
+      g.lineTo((i + 1) * w - sk, 32);
+      g.lineTo(i * w - sk, 32);
+      g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+};
+
+const checkerTexture = (n: number) => {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  if (g) {
+    const w = 128 / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        g.fillStyle = (i + j) % 2 ? '#2b2522' : '#fff8ec';
+        g.fillRect(i * w, j * w, w, w);
+      }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  return tex;
+};
+
 const reducedMotion = () =>
   typeof matchMedia !== 'undefined' &&
   matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,6 +161,7 @@ export class VillageScene {
   private mixers: THREE.AnimationMixer[] = [];
   private water: THREE.Mesh[] = [];
   private bobbers: { o: THREE.Object3D; base: number; phase: number }[] = [];
+  private flags: THREE.Object3D[] = [];
   private particles: Particle[] = [];
   private danger = new Set<number>();
   private gateSigns = new Map<string, THREE.Sprite>();
@@ -405,6 +450,7 @@ export class VillageScene {
     this.mixers = [];
     this.water = [];
     this.bobbers = [];
+    this.flags = [];
   }
 
   private addWater(x: number, y: number) {
@@ -491,30 +537,71 @@ export class VillageScene {
     }
   }
 
-  private async addHouse(px: number, pz: number, r: () => number) {
-    const house = new THREE.Group();
-    const wallName = r() < 0.5 ? 'town-wall-wood' : 'town-wall';
-    const walls = await Promise.all([0, 1, 2, 3].map(() => instance(wallName)));
-    walls.forEach((w, i) => {
-      w.rotation.y = (i * Math.PI) / 2;
-      house.add(w);
+  /** A low concrete block with hazard stripes: clearly solid, never hides the tiles behind it. */
+  private addHouse(px: number, pz: number, r: () => number) {
+    const g = new THREE.Group();
+    const concrete = new THREE.MeshStandardMaterial({
+      color: 0xb9b4aa,
+      roughness: 0.95,
     });
-    const roof = await instance(
-      r() < 0.6 ? 'town-roof-gable' : 'town-roof-point'
+    const block = new THREE.Mesh(
+      new THREE.BoxGeometry(0.88, 0.32, 0.88),
+      concrete
     );
-    roof.position.y = 1;
-    if (r() < 0.5) roof.rotation.y = Math.PI / 2;
-    house.add(roof);
-    if (r() < 0.6) {
-      const ch = await instance('town-chimney');
-      ch.position.set(-0.55, 0.9, 0);
-      ch.scale.setScalar(0.8);
-      house.add(ch);
+    block.position.y = 0.16;
+    block.castShadow = true;
+    block.receiveShadow = true;
+    g.add(block);
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.1, 0.9),
+      new THREE.MeshStandardMaterial({
+        map: stripeTexture('#2b2522', '#f6c437', 8),
+        roughness: 0.8,
+      })
+    );
+    band.position.y = 0.27;
+    g.add(band);
+    const coneMat = new THREE.MeshStandardMaterial({
+      color: 0xf07a2b,
+      roughness: 0.7,
+    });
+    const white = new THREE.MeshStandardMaterial({
+      color: 0xfff8ec,
+      roughness: 0.7,
+    });
+    const spots: [number, number][] =
+      r() < 0.5
+        ? [[0, 0]]
+        : [
+            [-0.18, -0.16],
+            [0.2, 0.14],
+          ];
+    for (const [cx, cz] of spots) {
+      const cone = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.ConeGeometry(0.13, 0.34, 18),
+        coneMat
+      );
+      body.position.y = 0.17;
+      body.castShadow = true;
+      cone.add(body);
+      const stripe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.088, 0.06, 18),
+        white
+      );
+      stripe.position.y = 0.17;
+      cone.add(stripe);
+      const foot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.04, 0.3),
+        coneMat
+      );
+      foot.position.y = 0.02;
+      cone.add(foot);
+      cone.position.set(cx, 0.32, cz);
+      g.add(cone);
     }
-    house.scale.setScalar(0.82);
-    house.position.set(px, 0, pz);
-    house.rotation.y = Math.floor(r() * 4) * (Math.PI / 2);
-    this.board.add(house);
+    g.position.set(px, 0, pz);
+    this.board.add(g);
   }
 
   private addHome(px: number, pz: number) {
@@ -532,36 +619,46 @@ export class VillageScene {
     ring.rotation.set(-Math.PI / 2, 0, Math.PI / 4);
     ring.position.set(px, 0.045, pz);
     this.board.add(ring);
-    const word = flatLabel('HOME', 0.24, { bg: '#FFF6E5', font: 64 });
-    word.position.set(px, 0.05, pz + 0.24);
-    this.board.add(word);
-    // a low red gate at the back edge of the home tile: walk through it to get home
-    const gateMat = new THREE.MeshStandardMaterial({
-      color: 0xc8453f,
-      roughness: 0.8,
-    });
-    const gate = new THREE.Group();
-    const postGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
-    for (const sx of [-1, 1]) {
-      const post = new THREE.Mesh(postGeo, gateMat);
-      post.position.set(sx * 0.4, 0.25, 0);
-      post.castShadow = true;
-      gate.add(post);
-    }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.1), gateMat);
-    top.position.y = 0.52;
-    top.castShadow = true;
-    gate.add(top);
-    const roofGeo = new THREE.CylinderGeometry(0.07, 0.07, 1.04, 3);
-    roofGeo.rotateZ(Math.PI / 2);
-    const cap = new THREE.Mesh(
-      roofGeo,
-      new THREE.MeshStandardMaterial({ color: 0x7a3b2a, roughness: 0.8 })
+    const pad = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.62),
+      new THREE.MeshStandardMaterial({ map: checkerTexture(4), roughness: 1 })
     );
-    cap.position.y = 0.6;
-    gate.add(cap);
-    gate.position.set(px, 0, pz - 0.4);
-    this.board.add(gate);
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(px, 0.047, pz - 0.04);
+    pad.receiveShadow = true;
+    this.board.add(pad);
+    const word = flatLabel('HOME', 0.22, { bg: '#FFF6E5', font: 64 });
+    word.position.set(px, 0.05, pz + 0.33);
+    this.board.add(word);
+    const poleH = 0.72;
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.03, poleH, 10),
+      new THREE.MeshStandardMaterial({ color: 0x5a4a40, roughness: 0.6 })
+    );
+    pole.position.set(px - 0.34, poleH / 2, pz - 0.3);
+    pole.castShadow = true;
+    this.board.add(pole);
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 12, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf6c437, roughness: 0.4 })
+    );
+    knob.position.set(px - 0.34, poleH + 0.03, pz - 0.3);
+    this.board.add(knob);
+    const flag = new THREE.Group();
+    const cloth = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.27),
+      new THREE.MeshStandardMaterial({
+        map: checkerTexture(4),
+        roughness: 0.9,
+        side: THREE.DoubleSide,
+      })
+    );
+    cloth.position.x = 0.21;
+    cloth.castShadow = true;
+    flag.add(cloth);
+    flag.position.set(px - 0.34, poleH - 0.15, pz - 0.3);
+    this.board.add(flag);
+    this.flags.push(flag);
   }
 
   private async addMud(px: number, pz: number, r: () => number) {
@@ -673,35 +770,42 @@ export class VillageScene {
       path.position.y = 0.01;
       g.add(path);
     }
-    const beamY = this.back + c * SLOT + (bridge ? 0 : 0);
-    const woodMat = new THREE.MeshStandardMaterial({
-      color: bridge ? C.wood : 0x6d4a2e,
-      roughness: 0.9,
-    });
+    const beamY = this.back + c * SLOT;
     const base = bridge ? WATER_Y : 0;
-    const postGeo = new THREE.BoxGeometry(0.1, beamY + 0.12 - base, 0.1);
+    const steel = new THREE.MeshStandardMaterial({
+      color: 0x55504c,
+      roughness: 0.5,
+      metalness: 0.2,
+    });
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0xf6c437,
+      roughness: 0.6,
+    });
+    const postH = beamY + 0.14 - base;
+    const postGeo = new THREE.BoxGeometry(0.09, postH, 0.09);
     for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(postGeo, woodMat);
-      post.position.set(s * 0.47, base + (beamY + 0.12 - base) / 2, 0);
-      post.castShadow = true;
+      const post = new THREE.Mesh(postGeo, steel);
+      post.position.set(s * 0.47, base + postH / 2, 0);
       g.add(post);
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 0.05, 0.13),
+        capMat
+      );
+      cap.position.set(s * 0.47, base + postH + 0.025, 0);
+      g.add(cap);
     }
-    const beamMat = woodMat.clone();
+    const beamMat = new THREE.MeshStandardMaterial({
+      map: stripeTexture('#d9443c', '#fff8ec', 7),
+      roughness: 0.6,
+    });
     this.gateBeams.set(`${x},${y}`, beamMat);
     const beam = new THREE.Mesh(
-      new THREE.BoxGeometry(1.08, 0.12, 0.16),
+      new THREE.BoxGeometry(1.02, 0.14, 0.12),
       beamMat
     );
     beam.position.set(0, beamY + 0.06, 0);
-    beam.castShadow = true;
     g.add(beam);
     g.userData.beam = beam;
-    if (!bridge) {
-      const leaves = fit(await instance('plant_bush'), {});
-      leaves.scale.set(2.2, 1.2, 1.6);
-      leaves.position.set(0.15, beamY + 0.1, 0);
-      g.add(leaves);
-    }
     const sign = labelSprite(`max ${c} tall`, 0.3, { bg: '#FFF6E5', font: 64 });
     sign.position.set(0, beamY + 0.32, 0);
     g.add(sign);
@@ -1370,6 +1474,9 @@ export class VillageScene {
       pos.needsUpdate = true;
       w.geometry.computeVertexNormals();
     }
+    if (!still)
+      for (const f of this.flags)
+        f.rotation.y = Math.sin(time * 3) * 0.18 + Math.sin(time * 7.3) * 0.05;
     for (const b of this.bobbers) {
       if (!still) b.o.position.y = b.base + Math.sin(time * 2 + b.phase) * 0.02;
       if (typeof b.o.userData.spin === 'number')

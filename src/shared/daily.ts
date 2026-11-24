@@ -92,7 +92,7 @@ export const farmerLine = (r: RunSummary): string => {
     return 'The fragile crate made it home in one piece.';
   if (r.stack.length === 1 && r.stack[0] === 'boot')
     return 'A boot. Wonderful. Just what I asked for.';
-  if (r.stack.length === 0) return 'Nice walk though.';
+  if (r.stack.length === 0) return 'Nice drive though.';
   if (r.lost.bonk >= 3) return 'Did you take the long way under every bridge?';
   if (r.lost.bird > 0) return 'That bird owes me a pie.';
   if (r.haul >= Math.ceil(r.bestHaul * 0.75))

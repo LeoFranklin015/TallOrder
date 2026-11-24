@@ -494,7 +494,7 @@ export const MenuModal = (p: {
         </button>
       </div>
       <ul className="mt-2 space-y-1 text-[14px] font-semibold">
-        <li>Walk onto things to stack them. Newest goes on top.</li>
+        <li>Drive onto crates to stack them. Newest goes on top.</li>
         <li>
           Bridges and branches knock off anything above their “fits” number.
         </li>
