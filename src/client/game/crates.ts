@@ -7,4 +7,6 @@ export const crateTint = (value: number, fragile: boolean): number =>
 export const crateCss = (value: number, fragile: boolean): string =>
   `#${crateTint(value, fragile).toString(16).padStart(6, '0')}`;
 
+export const crates = (n: number): string => `${n} crate${n === 1 ? '' : 's'}`;
+
 export const isFragile = (id: string): boolean => id === 'goose';
