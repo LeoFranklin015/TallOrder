@@ -41,7 +41,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     if (c !== null && s.stack.length > c) {
       const what = t[0] === 'B' ? 'Bridge' : 'Branch';
       tips.unshift(
-        `${what}: max ${c} tall. You're ${s.stack.length} tall, so the red ${s.stack.length - c === 1 ? 'one falls' : 'ones fall'} off.`
+        `${what}: max ${crates(c)}. You have ${crates(s.stack.length)}, so the red ${s.stack.length - c === 1 ? 'one falls' : 'ones fall'} off.`
       );
     }
     const bird = lv.birdAt.get(`${nx},${ny}`);
@@ -62,7 +62,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
   return tips[0] ?? null;
 };
 import { VillageScene } from './scene';
-import { crateCss, isFragile } from './crates';
+import { crateCss, crates, isFragile } from './crates';
 import { Icon } from './ui';
 import { isMuted, setMuted, sfx } from './audio';
 
@@ -668,7 +668,7 @@ const Tower = ({
   return (
     <div
       className="flex w-[64px] shrink-0 flex-col items-stretch"
-      aria-label={`Your stack: ${stack.length} tall, ${haul} points`}
+      aria-label={`Your stack: ${crates(stack.length)}, ${haul} points`}
     >
       <div className="rounded-xl border-2 border-ink bg-paper py-1 text-center leading-none">
         <div className="font-display text-[22px] font-semibold tabular-nums">
@@ -719,7 +719,7 @@ const Tower = ({
         })}
       </div>
       <div className="mt-1 text-center text-[10px] font-extrabold uppercase leading-tight text-ink-soft">
-        {stack.length} tall
+        {crates(stack.length)}
       </div>
     </div>
   );

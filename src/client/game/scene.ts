@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crates } from './crates';
 import {
   clearance,
   DIRS,
@@ -132,8 +133,6 @@ export class VillageScene {
   private currentAction: THREE.AnimationAction | null = null;
   private back = 0.45;
   private backZ = 0;
-  /** The truck is always seen side-on: 1 faces right, -1 faces left. */
-  private facing = 1;
   private stackRoot = new THREE.Group();
   private markers: { g: THREE.Group; arrow: THREE.MeshBasicMaterial }[] = [];
   private markersOn = true;
@@ -806,7 +805,10 @@ export class VillageScene {
     beam.position.set(0, beamY + 0.06, 0);
     g.add(beam);
     g.userData.beam = beam;
-    const sign = labelSprite(`max ${c} tall`, 0.3, { bg: '#FFF6E5', font: 64 });
+    const sign = labelSprite(`max ${crates(c)}`, 0.3, {
+      bg: '#FFF6E5',
+      font: 64,
+    });
     sign.position.set(0, beamY + 0.32, 0);
     g.add(sign);
     this.gateSigns.set(`${x},${y}`, sign);
@@ -826,7 +828,7 @@ export class VillageScene {
     const size = t.userData.size;
     const h = size instanceof THREE.Vector3 ? size.y : 0.5;
     this.donkey.add(t);
-    this.donkey.rotation.y = this.facing * (Math.PI / 2);
+    this.donkey.rotation.y = Math.PI / 2;
     this.back = h * TRUCK_BED;
     this.backZ = TRUCK_BED_Z;
   }
@@ -924,7 +926,7 @@ export class VillageScene {
         disposeSprite(this.badge);
       }
       this.badge = n
-        ? labelSprite(`${n} tall`, 0.3, {
+        ? labelSprite(crates(n), 0.3, {
             bg: '#3B2F2A',
             fg: '#FFF6E5',
             border: '#3B2F2A',
@@ -1019,9 +1021,7 @@ export class VillageScene {
     const dur = mud ? 260 : 150;
     const dx = s.x - prev.x;
     const dz = s.y - prev.y;
-    if (dx) this.facing = Math.sign(dx);
-    // vertical moves only steer the nose a little, so the truck stays side-on to the camera
-    const targetYaw = this.facing * (Math.PI / 2 - 0.25 * dz);
+    const targetYaw = Math.atan2(dx, dz);
     const startYaw = this.donkey.rotation.y;
     let dy = targetYaw - startYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
