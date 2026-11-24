@@ -400,6 +400,31 @@ export class VillageScene {
       roughness: 1,
     });
     const M = 4;
+    // wide field around the tiled ring so wide screens never see past the edge
+    const x0 = -M - 0.5;
+    const x1 = lv.W + M - 0.5;
+    const y0 = -M - 6.5;
+    const y1 = lv.H + M + 3.5;
+    const F = 40;
+    const frames: [number, number, number, number][] = [
+      [x0 - F, x0, y0 - F, y1 + F],
+      [x1, x1 + F, y0 - F, y1 + F],
+      [x0, x1, y0 - F, y0],
+      [x0, x1, y1, y1 + F],
+    ];
+    for (const [ax, bx, ay, by] of frames) {
+      const far = new THREE.Mesh(
+        new THREE.BoxGeometry(bx - ax, GROUND_H, by - ay),
+        [side, side, fieldTop, bottom, side, side]
+      );
+      far.position.set(
+        this.wx((ax + bx) / 2),
+        -GROUND_H / 2 - 0.14,
+        this.wz((ay + by) / 2)
+      );
+      far.receiveShadow = true;
+      this.board.add(far);
+    }
     for (let y = -M - 6; y < lv.H + M + 4; y++) {
       for (let x = -M; x < lv.W + M; x++) {
         const inside = x >= 0 && y >= 0 && x < lv.W && y < lv.H;
