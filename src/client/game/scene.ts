@@ -45,6 +45,8 @@ const C = {
 type Callbacks = {
   onTap: (x: number, y: number) => void;
   onSwipe: (d: Dir) => void;
+  /** Width / height of the board's on-screen bounds, so the layout can size the canvas to fit it. */
+  onAspect?: (ar: number) => void;
 };
 
 type Particle = {
@@ -355,6 +357,7 @@ export class VillageScene {
     }
     let halfW = (x1 - x0) / 2 / 0.98;
     let halfH = (y1 - y0) / 2 / 0.97;
+    this.cb.onAspect?.(halfW / halfH);
     if (halfW / halfH > this.aspect) halfH = halfW / this.aspect;
     else halfW = halfH * this.aspect;
     const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);

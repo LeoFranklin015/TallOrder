@@ -2,7 +2,7 @@ import './index.css';
 
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { navigateTo, showLoginPrompt } from '@devvit/web/client';
+import { canRunAsUser, navigateTo, showLoginPrompt } from '@devvit/web/client';
 import type { DayPayload, InitResponse } from '../shared/api';
 import { haulOf, Level, scoreOf, type LevelSpec } from '../shared/engine';
 import { api } from './game/api';
@@ -91,6 +91,7 @@ export const App = () => {
     setInit(r);
     setDay(r.day);
     setShared(false);
+    setJoined(r.you.joined);
     setPractice(null);
     if (r.you.official && r.you.reveal) {
       setEnd({
@@ -215,7 +216,12 @@ export const App = () => {
     void submit(f);
   };
 
-  const share = async () => {
+  // Reddit asks the player to allow acting on their behalf; this needs the real click event.
+  const allowed = (e: MouseEvent) => canRunAsUser(e).catch(() => true);
+
+  const share = async (e: MouseEvent) => {
+    if (!(await allowed(e)))
+      return say('Allow Tall Order to comment for you first.');
     try {
       const r = await api.share();
       if (r.ok) {
@@ -227,7 +233,9 @@ export const App = () => {
     }
   };
 
-  const join = async () => {
+  const join = async (e: MouseEvent) => {
+    if (!(await allowed(e)))
+      return say('Allow Tall Order to join for you first.');
     try {
       const r = await api.join();
       if (r.ok) {
@@ -368,8 +376,8 @@ export const App = () => {
           shared={shared}
           subreddit={init.subreddit}
           joined={joined}
-          onJoin={() => void join()}
-          onShare={() => void share()}
+          onJoin={(e) => void join(e.nativeEvent)}
+          onShare={(e) => void share(e.nativeEvent)}
           onLeaderboard={() => setModal('lb')}
           onPractice={() => {
             setPractice(null);

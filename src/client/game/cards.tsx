@@ -1,4 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import type {
   ArchiveDay,
   DayPayload,
@@ -129,17 +134,20 @@ export type EndData = {
   official: boolean;
 };
 
+const starsHint = (n: number) =>
+  n === 3 ? 'Best possible haul' : n === 2 ? '3 stars = best haul' : '';
+
 export const EndCard = (p: {
   day: DayPayload;
   data: EndData;
   loggedIn: boolean;
   stack: string[] | null;
-  onShare: () => void;
+  onShare: (e: ReactMouseEvent) => void;
   onLeaderboard: () => void;
   onPractice: () => void;
   onLogin: () => void;
   onBuild: () => void;
-  onJoin: () => void;
+  onJoin: (e: ReactMouseEvent) => void;
   subreddit: string;
   joined: boolean;
   shared: boolean;
@@ -179,16 +187,15 @@ export const EndCard = (p: {
             {result.crown ? 'Flawless · Perfect haul' : 'Perfect haul'}
           </p>
         )}
-        <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
           {[
-            ['Haul', fmt(result.haul)],
-            ['Best', fmt(reveal.bestHaul)],
-            ['Spare steps', `+${result.daylight * 5}`],
+            ['Crate points', `${fmt(result.haul)}/${fmt(reveal.bestHaul)}`],
+            ['Spare steps', fmt(result.daylight)],
             ['Score', fmt(result.score)],
           ].map(([k, v], i) => (
             <div
               key={k}
-              className={`rounded-2xl border-2 border-ink px-1 py-1.5 ${i === 3 ? 'bg-gold' : 'bg-cream'}`}
+              className={`rounded-2xl border-2 border-ink px-1 py-1.5 ${i === 2 ? 'bg-gold' : 'bg-cream'}`}
             >
               <div className="text-[11px] font-extrabold uppercase tracking-wide text-ink-soft">
                 {k}
@@ -199,6 +206,18 @@ export const EndCard = (p: {
             </div>
           ))}
         </div>
+        <p className="mt-1.5 text-center text-[12px] font-bold text-ink-soft">
+          {fmt(result.haul)} points × 100 + {fmt(result.daylight)} spare steps ×
+          5 = <b className="text-ink">{fmt(result.score)}</b>
+        </p>
+        {!isMap && streak.current > 0 && (
+          <div className="mt-2 flex items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-[#ffe2c4] px-3 py-1.5 font-display text-[17px] font-semibold">
+            <Icon.Flame size={20} /> Day {streak.current} streak
+            <span className="text-[13px] font-bold text-ink-soft">
+              · best {streak.best}
+            </span>
+          </div>
+        )}
         <div className="mt-3 flex items-center gap-3">
           {farmer && (
             <img
@@ -270,13 +289,7 @@ export const EndCard = (p: {
           </button>
         )}
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
-          <span className="flex items-center gap-1">
-            {!isMap && streak.current > 0 && (
-              <>
-                <Icon.Flame /> Day {streak.current} streak
-              </>
-            )}
-          </span>
+          <span>{starsHint(result.stars)}</span>
           {isMap ? (
             <span>by u/{p.day.author}</span>
           ) : (

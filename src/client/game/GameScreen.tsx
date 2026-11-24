@@ -142,6 +142,49 @@ const sky = (f: number): string => {
   return 'linear-gradient(180deg,#5d6aa8 0%,#a593b4 60%,#d8bfae 100%)';
 };
 
+const useSize = () => {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const ro = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    ro.current?.disconnect();
+    if (!el) return;
+    ro.current = new ResizeObserver(() =>
+      setSize({ w: el.clientWidth, h: el.clientHeight })
+    );
+    ro.current.observe(el);
+  }, []);
+  return [ref, size] as const;
+};
+
+const Legend = () => (
+  <div className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border-2 border-ink bg-paper/70 p-2 text-[12px] font-bold leading-snug text-ink-soft">
+    <span className="text-[10px] font-extrabold uppercase tracking-wide">
+      Crate points
+    </span>
+    <div className="grid grid-cols-3 gap-1">
+      {[1, 2, 3, 4, 5].map((v) => (
+        <span
+          key={v}
+          className="grid h-7 place-items-center rounded-md border-2 border-[#6b4a2b] font-display text-[14px] font-semibold text-ink"
+          style={{ background: crateCss(v, false) }}
+        >
+          {v}
+        </span>
+      ))}
+      <span
+        className="grid h-7 place-items-center rounded-md border-2 border-[#6b4a2b] text-[9px] font-extrabold text-white"
+        style={{ background: crateCss(3, true) }}
+      >
+        FRAGILE
+      </span>
+    </div>
+    <p className="mt-auto">
+      <b className="text-ink">Score</b> = crate points × 100 + spare steps × 5.
+      Low bars knock off crates above their max.
+    </p>
+  </div>
+);
+
 export const GameScreen = (p: Props) => {
   const lv = useMemo(() => new Level(p.spec), [p.spec]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -162,6 +205,9 @@ export const GameScreen = (p: Props) => {
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [muted, setMutedState] = useState(isMuted());
   const [shake, setShake] = useState(0);
+  const [boardAr, setBoardAr] = useState(1.1);
+  const [rootRef, root] = useSize();
+  const [areaRef, area] = useSize();
   const warned = useRef(false);
   const s = hist[hist.length - 1] ?? startState(lv);
   const propsRef = useRef(p);
@@ -178,6 +224,8 @@ export const GameScreen = (p: Props) => {
     const c = canvasRef.current;
     if (!c) return;
     const scene = new VillageScene(c, {
+      onAspect: (ar) =>
+        setBoardAr((cur) => (Math.abs(cur - ar) > 0.02 ? ar : cur)),
       onTap: (x, y) => {
         const cur = histRef.current[histRef.current.length - 1];
         if (!cur) return;
@@ -388,6 +436,13 @@ export const GameScreen = (p: Props) => {
     sceneRef.current?.refit();
   }, [p.overlay]);
 
+  const wide = root.w >= 720 && root.w > root.h * 1.15;
+  const short = root.h < 560;
+  const boardSize = (() => {
+    if (!area.w || !area.h) return null;
+    const w = Math.min(area.w, area.h * boardAr);
+    return { w: Math.floor(w), h: Math.floor(Math.min(area.h, w / boardAr)) };
+  })();
   const f = s.daylight / lv.spec.steps;
   const haul = haulOf(lv, s.stack);
   const low = s.daylight <= 3 && !s.over;
@@ -407,7 +462,7 @@ export const GameScreen = (p: Props) => {
   }, [controlsOff]);
 
   return (
-    <div className="relative flex h-full w-full flex-col">
+    <div ref={rootRef} className="relative flex h-full w-full flex-col">
       {/* top bar */}
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         {p.onBack ? (
@@ -450,183 +505,257 @@ export const GameScreen = (p: Props) => {
         </button>
       </div>
 
-      {/* daylight bar */}
       <div
-        className="relative h-10 shrink-0 px-3"
-        aria-label={`${s.daylight} steps before sunset`}
+        className="mx-auto grid min-h-0 w-full flex-1 gap-1.5 px-2"
+        style={
+          wide
+            ? {
+                gridTemplateColumns: 'minmax(0,1fr) 300px',
+                gridTemplateRows: 'auto auto minmax(0,1fr) auto',
+                gridTemplateAreas:
+                  '"board steps" "board tip" "board tower" "board controls"',
+                maxWidth: area.h ? area.h * boardAr + 300 + 22 : undefined,
+                paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+              }
+            : {
+                gridTemplateColumns: 'minmax(0,1fr)',
+                gridTemplateRows: 'auto auto minmax(0,1fr) auto auto',
+                gridTemplateAreas: '"steps" "tip" "board" "tower" "controls"',
+              }
+        }
       >
-        <div className="relative h-full w-full">
-          <svg
-            className="absolute inset-0 h-full w-full"
-            viewBox="0 0 100 36"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 32 Q50 2 98 32"
-              fill="none"
-              stroke="#e5cfa6"
-              strokeWidth="3"
-              strokeDasharray="1 5"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d="M0 33 H100"
-              stroke="#3b2f2a"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-          {(() => {
-            const t = 1 - f;
-            const x = 2 + 96 * t;
-            const y = 32 - 30 * 4 * t * (1 - t) * 0.95;
-            return (
-              <span
-                className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
-                style={{ left: `${x}%`, top: `${(y / 36) * 100}%` }}
-              >
-                {s.daylight > 0 ? (
-                  <Icon.Sun size={26} className={low ? 'pulse-warn' : ''} />
-                ) : (
-                  <Icon.Moon size={24} />
-                )}
-              </span>
-            );
-          })()}
-        </div>
+        {/* steps: the day's budget, always in view */}
         <div
-          className={`absolute right-3 top-0 rounded-full bg-cream/90 px-1 font-display text-[15px] font-semibold ${low ? 'text-berry' : ''}`}
+          style={{ gridArea: 'steps' }}
+          aria-label={`${s.daylight} steps left`}
         >
-          <span className={low ? 'inline-block pulse-warn' : ''}>
-            {s.daylight}
-          </span>{' '}
-          {s.daylight === 1 ? 'step left' : 'steps left'}
-        </div>
-      </div>
-
-      {/* tip row: never covers the board */}
-      <div
-        className={`flex shrink-0 items-center justify-center px-3 ${p.caption ? 'h-[68px]' : 'h-11'}`}
-        aria-live="polite"
-      >
-        {p.caption && !hint ? (
-          p.caption
-        ) : hint ? (
-          <span
-            key={shake}
-            className="rounded-full border-2 border-berry bg-[#ffd9d6] px-3 py-1 text-[14px] font-extrabold shake-x"
-          >
-            {hint}
-          </span>
-        ) : coach && !controlsOff ? (
-          <span
-            key={coach}
-            className="rounded-2xl border-2 border-ink bg-paper px-3 py-1 text-center text-[13.5px] font-extrabold leading-tight shadow-[0_2px_0_#3b2f2a] fade-in"
-          >
-            {coach}
-          </span>
-        ) : null}
-      </div>
-
-      {/* board + side-view stack tower */}
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 sm:flex-row">
-        <div
-          className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[22px] border-[2.5px] border-ink transition-[background] duration-700"
-          style={{ background: sky(f) }}
-        >
-          <canvas
-            ref={canvasRef}
-            className={`absolute inset-0 h-full w-full touch-none ${shake ? '' : ''}`}
-            aria-label="Village board"
-            role="img"
-          />
-          {!ready && (
-            <div className="absolute inset-0 grid place-items-center">
-              <div className="text-center">
-                <div className="trot">
-                  <TruckIcon size={60} />
-                </div>
-                <p className="mt-2 font-display font-medium">
-                  Loading the truck...
-                </p>
-              </div>
-            </div>
-          )}
-          {p.corner}
-          {s.over === 'sunset' && (
-            <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
-              <p className="font-display text-lg font-semibold">
-                The sun set before you got home.
-              </p>
-              <div className="mt-2 flex justify-center gap-2">
-                <button className="btn btn-sun px-5 py-2" onClick={undo}>
-                  Undo
-                </button>
-                <button
-                  className="btn btn-paper px-5 py-2"
-                  onClick={() => restart(true)}
-                >
-                  Start over
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {([false, true] as const).map((row) => (
-          <div
-            key={String(row)}
-            className={
-              row ? 'flex shrink-0 sm:hidden' : 'hidden shrink-0 sm:flex'
-            }
-          >
-            <Tower
-              row={row}
-              stack={s.stack}
-              cutoff={cutoff}
-              value={(id) => lv.value(id)}
-              haul={haul}
-              best={p.best ?? null}
-            />
-          </div>
-        ))}
-      </div>
-
-      {/* controls */}
-      <div
-        className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-2 pt-1"
-        style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
-      >
-        <button
-          className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-start px-3 text-[14px]"
-          onClick={undo}
-          disabled={controlsOff || hist.length < 2}
-        >
-          <Icon.Undo size={18} /> Undo
-        </button>
-        <div className="grid grid-cols-3 grid-rows-2 gap-1">
-          {(['U', 'L', 'D', 'R'] as const).map((d) => (
-            <button
-              key={d}
-              className={`btn btn-paper grid h-10 w-11 place-items-center ${d === 'U' ? 'col-start-2 row-start-1' : d === 'L' ? 'col-start-1 row-start-2' : d === 'D' ? 'col-start-2 row-start-2' : 'col-start-3 row-start-2'}`}
-              onClick={() => moveRef.current(d)}
-              disabled={controlsOff || !!s.over}
-              aria-label={`Move ${DIR_NAME[d]}`}
+          {wide ? (
+            <div
+              className={`rounded-2xl border-2 border-ink bg-paper px-3 ${short ? 'py-1' : 'py-2'}`}
             >
-              <Icon.Arrow dir={d} />
-            </button>
-          ))}
+              <div className="flex items-baseline justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-ink-soft">
+                  Steps left
+                </span>
+                <span className="text-[11px] font-extrabold text-ink-soft">
+                  of {lv.spec.steps}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {s.daylight > 0 ? (
+                  <Icon.Sun size={30} className={low ? 'pulse-warn' : ''} />
+                ) : (
+                  <Icon.Moon size={28} />
+                )}
+                <span
+                  className={`font-display ${short ? 'text-[28px]' : 'text-[40px]'} font-semibold leading-none tabular-nums ${low ? 'text-berry pulse-warn' : ''}`}
+                >
+                  {s.daylight}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-cream-2">
+                <div
+                  className={`h-full transition-[width] duration-300 ${low ? 'bg-berry' : 'bg-sun'}`}
+                  style={{ width: `${f * 100}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="relative h-10">
+              <div className="absolute inset-y-0 left-0 right-[124px]">
+                <svg
+                  className="absolute inset-0 h-full w-full"
+                  viewBox="0 0 100 36"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 32 Q50 2 98 32"
+                    fill="none"
+                    stroke="#e5cfa6"
+                    strokeWidth="3"
+                    strokeDasharray="1 5"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <path
+                    d="M0 33 H100"
+                    stroke="#3b2f2a"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                {(() => {
+                  const t = 1 - f;
+                  const x = 2 + 96 * t;
+                  const y = 32 - 30 * 4 * t * (1 - t) * 0.95;
+                  return (
+                    <span
+                      className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300"
+                      style={{ left: `${x}%`, top: `${(y / 36) * 100}%` }}
+                    >
+                      {s.daylight > 0 ? (
+                        <Icon.Sun
+                          size={26}
+                          className={low ? 'pulse-warn' : ''}
+                        />
+                      ) : (
+                        <Icon.Moon size={24} />
+                      )}
+                    </span>
+                  );
+                })()}
+              </div>
+              <div
+                className={`absolute right-0 top-0.5 flex items-baseline gap-1 rounded-xl border-2 border-ink bg-paper px-2 py-0.5 ${low ? 'text-berry' : ''}`}
+              >
+                <span
+                  className={`font-display text-[22px] font-semibold leading-none tabular-nums ${low ? 'inline-block pulse-warn' : ''}`}
+                >
+                  {s.daylight}
+                </span>
+                <span className="text-[11px] font-extrabold uppercase">
+                  {s.daylight === 1 ? 'step left' : 'steps left'}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
-        <button
-          className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-end px-3 text-[14px]"
-          onClick={() => restart()}
-          disabled={controlsOff || hist.length < 2}
+
+        {/* tip row: never covers the board */}
+        <div
+          style={{ gridArea: 'tip' }}
+          className={`flex items-center justify-center ${wide ? (short ? 'min-h-[52px]' : 'min-h-[76px]') : p.caption ? 'h-[68px]' : 'h-11'}`}
+          aria-live="polite"
         >
-          <Icon.Restart size={18} /> Restart
-        </button>
+          {p.caption && !hint ? (
+            p.caption
+          ) : hint ? (
+            <span
+              key={shake}
+              className="rounded-full border-2 border-berry bg-[#ffd9d6] px-3 py-1 text-[14px] font-extrabold shake-x"
+            >
+              {hint}
+            </span>
+          ) : coach && !controlsOff ? (
+            <span
+              key={coach}
+              className="rounded-2xl border-2 border-ink bg-paper px-3 py-1 text-center text-[13.5px] font-extrabold leading-tight shadow-[0_2px_0_#3b2f2a] fade-in"
+            >
+              {coach}
+            </span>
+          ) : null}
+        </div>
+
+        {/* board, sized to the map so no empty field shows around it */}
+        <div
+          ref={areaRef}
+          style={{ gridArea: 'board' }}
+          className="relative grid min-h-0 min-w-0 place-items-center"
+        >
+          <div
+            className="relative overflow-hidden rounded-[22px] border-[2.5px] border-ink transition-[background] duration-700"
+            style={{
+              background: sky(f),
+              width: boardSize ? boardSize.w : '100%',
+              height: boardSize ? boardSize.h : '100%',
+            }}
+          >
+            <canvas
+              ref={canvasRef}
+              className={`absolute inset-0 h-full w-full touch-none ${shake ? '' : ''}`}
+              aria-label="Village board"
+              role="img"
+            />
+            {!ready && (
+              <div className="absolute inset-0 grid place-items-center">
+                <div className="text-center">
+                  <div className="trot">
+                    <TruckIcon size={60} />
+                  </div>
+                  <p className="mt-2 font-display font-medium">
+                    Loading the truck...
+                  </p>
+                </div>
+              </div>
+            )}
+            {p.corner}
+            {s.over === 'sunset' && (
+              <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
+                <p className="font-display text-lg font-semibold">
+                  The sun set before you got home.
+                </p>
+                <div className="mt-2 flex justify-center gap-2">
+                  <button className="btn btn-sun px-5 py-2" onClick={undo}>
+                    Undo
+                  </button>
+                  <button
+                    className="btn btn-paper px-5 py-2"
+                    onClick={() => restart(true)}
+                  >
+                    Start over
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div
+          style={{ gridArea: 'tower' }}
+          className={wide ? 'flex min-h-0 gap-2' : 'flex'}
+        >
+          <Tower
+            row={!wide}
+            stack={s.stack}
+            cutoff={cutoff}
+            value={(id) => lv.value(id)}
+            haul={haul}
+            best={p.best ?? null}
+          />
+          {wide && !short && <Legend />}
+        </div>
+
+        {/* controls */}
+        <div
+          style={{
+            gridArea: 'controls',
+            paddingBottom: wide
+              ? undefined
+              : 'max(8px, env(safe-area-inset-bottom))',
+          }}
+          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-1"
+        >
+          <button
+            className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-start px-3 text-[14px]"
+            onClick={undo}
+            disabled={controlsOff || hist.length < 2}
+          >
+            <Icon.Undo size={18} /> Undo
+          </button>
+          <div className="grid grid-cols-3 grid-rows-2 gap-1">
+            {(['U', 'L', 'D', 'R'] as const).map((d) => (
+              <button
+                key={d}
+                className={`btn btn-paper grid h-10 w-11 place-items-center ${d === 'U' ? 'col-start-2 row-start-1' : d === 'L' ? 'col-start-1 row-start-2' : d === 'D' ? 'col-start-2 row-start-2' : 'col-start-3 row-start-2'}`}
+                onClick={() => moveRef.current(d)}
+                disabled={controlsOff || !!s.over}
+                aria-label={`Move ${DIR_NAME[d]}`}
+              >
+                <Icon.Arrow dir={d} />
+              </button>
+            ))}
+          </div>
+          <button
+            className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-end px-3 text-[14px]"
+            onClick={() => restart()}
+            disabled={controlsOff || hist.length < 2}
+          >
+            <Icon.Restart size={18} /> Restart
+          </button>
+        </div>
       </div>
+
       <p className="sr-only" aria-live="polite">
         {status}
       </p>

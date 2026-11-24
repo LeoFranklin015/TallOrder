@@ -48,6 +48,7 @@ export type You = {
   loggedIn: boolean;
   username: string | null;
   seenTutorial: boolean;
+  joined: boolean;
   official: Result | null;
   reveal: Reveal | null;
   rank: number | null;

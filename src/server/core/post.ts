@@ -98,4 +98,5 @@ const pinYesterday = async (postId: Post['id'], abs: number) => {
     runAs: 'APP',
   });
   await comment.distinguish(true);
+  await redis.hSet(keys.day(abs + 1), { pinId: comment.id });
 };
