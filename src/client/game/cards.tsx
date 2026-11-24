@@ -262,13 +262,11 @@ export const EndCard = (p: {
         </div>
         {p.loggedIn && p.subreddit && (
           <button
-            className="btn btn-paper mt-2 h-10 w-full text-[15px]"
+            className="btn btn-paper mt-2 h-10 w-full truncate px-3 text-[15px]"
             onClick={p.onJoin}
             disabled={p.joined}
           >
-            {p.joined
-              ? `Joined r/${p.subreddit}`
-              : `Join r/${p.subreddit} for tomorrow's map`}
+            {p.joined ? `Joined r/${p.subreddit}` : `Join r/${p.subreddit}`}
           </button>
         )}
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
