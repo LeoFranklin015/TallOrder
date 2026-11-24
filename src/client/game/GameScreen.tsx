@@ -91,6 +91,8 @@ type Props = {
   locked?: boolean;
   overlay?: ReactNode;
   caption?: ReactNode;
+  /** Small control pinned inside the board, e.g. Skip. */
+  corner?: ReactNode;
   resetKey?: number;
 };
 
@@ -404,7 +406,7 @@ export const GameScreen = (p: Props) => {
   }, [controlsOff]);
 
   return (
-    <div className="relative mx-auto flex h-full w-full max-w-[560px] flex-col">
+    <div className="relative flex h-full w-full flex-col">
       {/* top bar */}
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         {p.onBack ? (
@@ -505,10 +507,12 @@ export const GameScreen = (p: Props) => {
 
       {/* tip row: never covers the board */}
       <div
-        className="flex h-11 shrink-0 items-center justify-center px-3"
+        className={`flex shrink-0 items-center justify-center px-3 ${p.caption ? 'h-[68px]' : 'h-11'}`}
         aria-live="polite"
       >
-        {hint ? (
+        {p.caption && !hint ? (
+          p.caption
+        ) : hint ? (
           <span
             key={shake}
             className="rounded-full border-2 border-berry bg-[#ffd9d6] px-3 py-1 text-[14px] font-extrabold shake-x"
@@ -526,7 +530,7 @@ export const GameScreen = (p: Props) => {
       </div>
 
       {/* board + side-view stack tower */}
-      <div className="flex min-h-0 flex-1 gap-1.5 px-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2 sm:flex-row">
         <div
           className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[22px] border-[2.5px] border-ink transition-[background] duration-700"
           style={{ background: sky(f) }}
@@ -549,7 +553,7 @@ export const GameScreen = (p: Props) => {
               </div>
             </div>
           )}
-          {p.caption}
+          {p.corner}
           {s.over === 'sunset' && (
             <div className="absolute inset-x-3 bottom-3 card p-3 text-center fade-in">
               <p className="font-display text-lg font-semibold">
@@ -568,16 +572,25 @@ export const GameScreen = (p: Props) => {
               </div>
             </div>
           )}
-          {p.overlay}
         </div>
 
-        <Tower
-          stack={s.stack}
-          cutoff={cutoff}
-          value={(id) => lv.value(id)}
-          haul={haul}
-          best={p.best ?? null}
-        />
+        {([false, true] as const).map((row) => (
+          <div
+            key={String(row)}
+            className={
+              row ? 'flex shrink-0 sm:hidden' : 'hidden shrink-0 sm:flex'
+            }
+          >
+            <Tower
+              row={row}
+              stack={s.stack}
+              cutoff={cutoff}
+              value={(id) => lv.value(id)}
+              haul={haul}
+              best={p.best ?? null}
+            />
+          </div>
+        ))}
       </div>
 
       {/* controls */}
@@ -617,6 +630,8 @@ export const GameScreen = (p: Props) => {
         {status}
       </p>
 
+      {p.overlay}
+
       {confirmRestart && (
         <div
           className="absolute inset-0 z-40 grid place-items-center bg-[rgba(59,47,42,0.35)] fade-in"
@@ -650,14 +665,16 @@ export const GameScreen = (p: Props) => {
   );
 };
 
-/** Biscuit's stack seen from the side, bottom up, with the next bridge's height drawn across it. */
+/** The truck's stack seen from the side, bottom first, with the next bridge's limit drawn across it. */
 const Tower = ({
+  row,
   stack,
   cutoff,
   value,
   haul,
   best,
 }: {
+  row: boolean;
   stack: readonly string[];
   cutoff: number | null;
   value: (id: string) => number;
@@ -665,12 +682,19 @@ const Tower = ({
   best: number | null;
 }) => {
   const slots = Math.max(4, stack.length + 1, (cutoff ?? 0) + 1);
+  const box = row ? 'h-11 min-w-0 flex-1 max-w-12' : 'h-11';
   return (
     <div
-      className="flex w-[64px] shrink-0 flex-col items-stretch"
+      className={
+        row
+          ? 'flex w-full items-stretch gap-1.5'
+          : 'flex w-[64px] flex-col items-stretch'
+      }
       aria-label={`Your stack: ${crates(stack.length)}, ${haul} points`}
     >
-      <div className="rounded-xl border-2 border-ink bg-paper py-1 text-center leading-none">
+      <div
+        className={`grid shrink-0 place-content-center rounded-xl border-2 border-ink bg-paper text-center leading-none ${row ? 'w-[60px]' : 'py-1'}`}
+      >
         <div className="font-display text-[22px] font-semibold tabular-nums">
           {haul}
         </div>
@@ -678,47 +702,78 @@ const Tower = ({
           {best !== null ? `best ${best}` : 'points'}
         </div>
       </div>
-      <div className="relative mt-1.5 flex min-h-0 flex-1 flex-col-reverse gap-1 overflow-hidden rounded-xl border-2 border-ink bg-paper/70 p-1">
+      <div
+        className={`relative flex min-h-0 min-w-0 flex-1 gap-1 rounded-xl border-2 border-ink bg-paper/70 p-1 ${row ? 'flex-row items-center overflow-hidden' : 'mt-1.5 flex-col-reverse overflow-hidden'}`}
+      >
+        {row && (
+          <span className="shrink-0 px-0.5 text-[9px] font-extrabold uppercase leading-tight text-ink-soft">
+            bottom
+          </span>
+        )}
         {Array.from({ length: slots }, (_, i) => {
           const id = stack[i];
           const falls = id !== undefined && cutoff !== null && i >= cutoff;
           return (
             <Fragment key={i}>
-              {cutoff !== null && i === cutoff && (
-                <div className="relative z-10 h-0 shrink-0" aria-hidden="true">
-                  <div className="absolute -inset-x-1 -top-[3px] border-t-[3px] border-dashed border-berry" />
-                  <span className="absolute -top-[19px] left-0 right-0 text-center">
-                    <span className="rounded bg-berry px-1 text-[10px] font-extrabold text-white">
+              {cutoff !== null &&
+                i === cutoff &&
+                (row ? (
+                  <div
+                    className="relative z-10 flex shrink-0 flex-col items-center self-stretch"
+                    aria-hidden="true"
+                  >
+                    <span className="rounded bg-berry px-1 text-[10px] font-extrabold leading-tight text-white">
                       max {cutoff}
                     </span>
-                  </span>
-                </div>
-              )}
+                    <div className="w-0 flex-1 border-l-[3px] border-dashed border-berry" />
+                  </div>
+                ) : (
+                  <div
+                    className="relative z-10 h-0 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <div className="absolute -inset-x-1 -top-[3px] border-t-[3px] border-dashed border-berry" />
+                    <span className="absolute -top-[19px] left-0 right-0 text-center">
+                      <span className="rounded bg-berry px-1 text-[10px] font-extrabold text-white">
+                        max {cutoff}
+                      </span>
+                    </span>
+                  </div>
+                ))}
               {id === undefined ? (
-                <div className="h-11 shrink-0 rounded-lg border-2 border-dashed border-ink-soft/40" />
+                <div
+                  className={`${box} shrink-0 rounded-lg border-2 border-dashed border-ink-soft/40`}
+                />
               ) : (
                 <div
-                  className={`relative grid h-11 shrink-0 place-items-center rounded-lg border-2 ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
+                  className={`relative grid ${box} shrink-0 place-items-center rounded-lg border-2 ${falls ? 'border-berry bg-[#ffd9d6] shake-x' : 'border-ink bg-paper'}`}
                   title={itemName(id)}
                 >
                   <span
-                    className="grid h-8 w-9 place-items-center rounded-md border-2 border-[#6b4a2b] font-display text-[15px] font-semibold"
+                    className="grid h-8 w-8 place-items-center rounded-md border-2 border-[#6b4a2b] font-display text-[15px] font-semibold"
                     style={{ background: crateCss(value(id), isFragile(id)) }}
                   >
                     {isFragile(id) ? '!' : value(id)}
                   </span>
-                  <span
-                    className={`absolute -right-1 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 px-0.5 text-[10px] font-extrabold ${value(id) >= 4 ? 'border-[#7A4B00] bg-sun' : 'border-ink bg-paper'}`}
-                  >
-                    {value(id)}
-                  </span>
+                  {isFragile(id) && (
+                    <span className="absolute -right-1 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-ink bg-paper px-0.5 text-[10px] font-extrabold">
+                      {value(id)}
+                    </span>
+                  )}
                 </div>
               )}
             </Fragment>
           );
         })}
+        {row && (
+          <span className="shrink-0 px-0.5 text-[9px] font-extrabold uppercase leading-tight text-ink-soft">
+            top
+          </span>
+        )}
       </div>
-      <div className="mt-1 text-center text-[10px] font-extrabold uppercase leading-tight text-ink-soft">
+      <div
+        className={`text-center text-[10px] font-extrabold uppercase leading-tight text-ink-soft ${row ? 'grid w-[52px] shrink-0 place-content-center' : 'mt-1'}`}
+      >
         {crates(stack.length)}
       </div>
     </div>

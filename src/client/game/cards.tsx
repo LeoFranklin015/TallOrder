@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type {
   ArchiveDay,
   DayPayload,
@@ -36,6 +36,23 @@ export const TwistIcon = ({
   );
 };
 
+const BACKDROP =
+  'absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 fade-in';
+
+export const Dialog = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) => (
+  <div className={BACKDROP} role="dialog" aria-modal="true" aria-label={label}>
+    <div className="card m-auto w-full max-w-[400px] p-5 text-center pop-in">
+      {children}
+    </div>
+  </div>
+);
+
 export const TwistCard = ({
   day,
   onGo,
@@ -46,12 +63,12 @@ export const TwistCard = ({
   onToday: (() => void) | null;
 }) => (
   <div
-    className="absolute inset-0 z-30 grid place-items-center bg-[rgba(252,239,214,0.55)] backdrop-blur-[6px] fade-in"
+    className={`${BACKDROP} bg-[rgba(252,239,214,0.55)] backdrop-blur-[6px]`}
     role="dialog"
     aria-modal="true"
     aria-label={day.twist.name}
   >
-    <div className="card paper-grain mx-5 w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
+    <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
       <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
         {day.kind === 'map'
           ? `${day.title} · ${day.dateLabel}`
@@ -138,11 +155,12 @@ export const EndCard = (p: {
   }, [p.data.official, result.stars, result.crown]);
   return (
     <div
-      className="absolute inset-x-0 bottom-0 z-30 max-h-full overflow-y-auto p-2 slide-up"
+      className={BACKDROP}
       role="dialog"
+      aria-modal="true"
       aria-label="Result"
     >
-      <div className="card paper-grain px-5 pb-4 pt-4">
+      <div className="card paper-grain m-auto w-full max-w-[440px] px-5 pb-4 pt-4 pop-in">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[32px] font-semibold leading-none">
             Home!
@@ -277,8 +295,13 @@ export const PracticeCard = ({
   onAgain: () => void;
   onBack: () => void;
 }) => (
-  <div className="absolute inset-x-0 bottom-0 z-30 p-2 slide-up">
-    <div className="card px-5 py-4 text-center">
+  <div
+    className={BACKDROP}
+    role="dialog"
+    aria-modal="true"
+    aria-label="Practice run"
+  >
+    <div className="card m-auto w-full max-w-[400px] px-5 py-4 text-center pop-in">
       <p className="text-[12px] font-extrabold uppercase tracking-wider text-ink-soft">
         Practice run
       </p>

@@ -9,6 +9,7 @@ import { api } from './game/api';
 import { GameScreen, type FinishInfo } from './game/GameScreen';
 import {
   ArchiveModal,
+  Dialog,
   EndCard,
   LeaderboardModal,
   MenuModal,
@@ -47,9 +48,9 @@ const WARMUP_CAPTION = [
 const Caption = ({ text, sub }: { text: string; sub?: string }) => (
   <div
     key={text}
-    className="pointer-events-none absolute inset-x-3 top-3 z-10 text-center fade-in"
+    className="pointer-events-none max-w-[560px] text-center fade-in"
   >
-    <p className="inline-block rounded-2xl border-2 border-ink bg-paper/95 px-4 py-2 font-display text-[19px] font-semibold leading-tight shadow-[0_3px_0_#3b2f2a]">
+    <p className="inline-block rounded-2xl border-2 border-ink bg-paper px-4 py-1.5 font-display text-[16px] font-semibold leading-tight shadow-[0_3px_0_#3b2f2a]">
       {text}
     </p>
     {sub && (
@@ -281,6 +282,8 @@ export const App = () => {
   let title = day.title;
   let label: string | null = null;
   let captionEl = null;
+  let cornerEl = null;
+  let tutorialDone = false;
   let autoplay = null;
   if (phase.k === 'howto' || phase.k === 'warmup') {
     const i = phase.k === 'howto' ? 1 : phase.i;
@@ -298,31 +301,18 @@ export const App = () => {
         },
         onDone: () => setCaption('done'),
       };
-      captionEl =
-        caption === 'done' ? (
-          <div className="absolute inset-x-3 bottom-3 z-20 card p-4 text-center slide-up">
-            <p className="font-display text-2xl font-semibold">Your turn.</p>
-            <p className="mt-1 text-[14px] font-semibold text-ink-soft">
-              Tip: grab the best thing first, so it sits at the bottom.
-            </p>
-            <button
-              className="btn btn-sun mt-3 h-12 w-full text-lg pulse-warn"
-              onClick={() => setPhase({ k: 'warmup', i: 0 })}
-            >
-              Let's try it
-            </button>
-          </div>
-        ) : (
-          <>
-            {caption && <Caption text={caption} />}
-            <button
-              className="absolute bottom-3 right-3 z-20 rounded-full border-2 border-ink bg-paper px-4 py-1 text-sm font-extrabold"
-              onClick={() => setPhase({ k: 'warmup', i: 0 })}
-            >
-              Skip
-            </button>
-          </>
+      tutorialDone = caption === 'done';
+      if (!tutorialDone) {
+        captionEl = caption ? <Caption text={caption} /> : null;
+        cornerEl = (
+          <button
+            className="absolute bottom-3 right-3 z-20 rounded-full border-2 border-ink bg-paper px-4 py-1 text-sm font-extrabold"
+            onClick={() => setPhase({ k: 'warmup', i: 0 })}
+          >
+            Skip
+          </button>
         );
+      }
     } else {
       captionEl = <Caption text={warmupMsg ?? WARMUP_CAPTION[i] ?? ''} />;
     }
@@ -331,6 +321,21 @@ export const App = () => {
   }
 
   const overlay = (() => {
+    if (tutorialDone)
+      return (
+        <Dialog label="Your turn">
+          <p className="font-display text-2xl font-semibold">Your turn.</p>
+          <p className="mt-1 text-[14px] font-semibold text-ink-soft">
+            Tip: grab the best crate first, so it sits at the bottom.
+          </p>
+          <button
+            className="btn btn-sun mt-3 h-12 w-full text-lg pulse-warn"
+            onClick={() => setPhase({ k: 'warmup', i: 0 })}
+          >
+            Let's try it
+          </button>
+        </Dialog>
+      );
     if (phase.k === 'twist')
       return (
         <TwistCard
@@ -377,7 +382,7 @@ export const App = () => {
       );
     if (pending)
       return (
-        <div className="absolute inset-x-3 bottom-3 z-20 card p-4 text-center fade-in">
+        <Dialog label="Connection problem">
           <p className="font-display text-lg font-semibold">
             Couldn't reach the market. Try again.
           </p>
@@ -387,7 +392,7 @@ export const App = () => {
           >
             Retry
           </button>
-        </div>
+        </Dialog>
       );
     return null;
   })();
@@ -418,6 +423,7 @@ export const App = () => {
         }
         overlay={overlay}
         caption={captionEl}
+        corner={cornerEl}
         resetKey={resetKey + (phase.k === 'warmup' ? phase.i * 1000 : 0)}
       />
       {modal === 'menu' && (
