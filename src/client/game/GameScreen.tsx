@@ -25,7 +25,7 @@ import { itemName } from '../../shared/daily';
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-/** One short tip about what's next to Biscuit, so the rules explain themselves on the board. */
+/** One short tip about what's next to the truck, so the rules explain themselves on the board. */
 const coachFor = (lv: Level, s: State, moves: number): string | null => {
   if (s.over) return null;
   if (moves === 0)
@@ -64,6 +64,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
 import { VillageScene } from './scene';
 import { crateCss, crates, isFragile } from './crates';
 import { Icon } from './ui';
+import { TruckIcon } from './TruckIcon';
 import { isMuted, setMuted, sfx } from './audio';
 
 export type FinishInfo = {
@@ -127,7 +128,7 @@ const describe = (lv: Level, s: State, events: GameEvent[]): string => {
     else if (e.t === 'home') parts.push(`Home! Haul ${e.haul}.`);
     else if (e.t === 'sunset') parts.push('The sun set before you got home.');
   }
-  if (!parts.length) parts.push(`${s.daylight} daylight left.`);
+  if (!parts.length) parts.push(`${s.daylight} steps left.`);
   return parts.join(' ');
 };
 
@@ -290,7 +291,7 @@ export const GameScreen = (p: Props) => {
     lostRef.current = lostHist.current.pop() ?? { bonk: 0, bird: 0, honk: 0 };
     commit(next);
     sfx.tap();
-    setStatus(`Undo. ${prev.daylight} daylight left.`);
+    setStatus(`Undo. ${prev.daylight} steps left.`);
     void sceneRef.current?.snap(prev);
     sceneRef.current?.setDaylight(prev.daylight / lv.spec.steps);
   }, [lv, p.locked]);
@@ -544,11 +545,11 @@ export const GameScreen = (p: Props) => {
           {!ready && (
             <div className="absolute inset-0 grid place-items-center">
               <div className="text-center">
-                <div className="trot text-4xl" aria-hidden="true">
-                  🫏
+                <div className="trot">
+                  <TruckIcon size={60} />
                 </div>
                 <p className="mt-2 font-display font-medium">
-                  Loading the cart...
+                  Loading the truck...
                 </p>
               </div>
             </div>

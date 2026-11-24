@@ -38,7 +38,7 @@ export type TwistInfo = { name: string; rule: string; icon: TwistIcon };
 export const TWISTS: readonly TwistInfo[] = [
   {
     name: 'Bridge Day',
-    rule: "Low bridges knock off what's too tall.",
+    rule: 'Low bridges knock off crates above their max.',
     icon: 'bridge',
   },
   {
@@ -116,8 +116,8 @@ export const shareText = (o: {
 }): string =>
   [
     `Tall Order #${o.dayNo} · ${twistFor(o.abs).name}`,
-    `${starsLabel(o.stars)}${o.crown ? ' 👑' : ''} Haul ${o.haul}/${o.bestHaul} · ${o.daylight} daylight left`,
-    `🫏 ${'▮'.repeat(o.stackSize) || '·'} (stack of ${o.stackSize})`,
+    `${starsLabel(o.stars)}${o.crown ? ' 👑' : ''} Haul ${o.haul}/${o.bestHaul} · ${o.daylight} steps left`,
+    `🚚 ${'▮'.repeat(o.stackSize) || '·'} (${o.stackSize} crate${o.stackSize === 1 ? '' : 's'})`,
   ].join('\n\n');
 
 const ITEM_VALUES: Record<string, number> = {
@@ -151,6 +151,6 @@ export const mapShareText = (o: {
 }): string =>
   [
     `Tall Order community map: ${o.name} (by u/${o.author})`,
-    `${starsLabel(o.stars)}${o.crown ? ' 👑' : ''} Haul ${o.haul}/${o.bestHaul} · ${o.daylight} daylight left`,
-    `🫏 ${'▮'.repeat(o.stackSize) || '·'} (stack of ${o.stackSize})`,
+    `${starsLabel(o.stars)}${o.crown ? ' 👑' : ''} Haul ${o.haul}/${o.bestHaul} · ${o.daylight} steps left`,
+    `🚚 ${'▮'.repeat(o.stackSize) || '·'} (${o.stackSize} crate${o.stackSize === 1 ? '' : 's'})`,
   ].join('\n\n');

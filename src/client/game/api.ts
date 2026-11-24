@@ -3,6 +3,7 @@ import type {
   FinishRequest,
   FinishResponse,
   InitResponse,
+  JoinResponse,
   LeaderboardResponse,
   PublishMapRequest,
   PublishMapResponse,
@@ -62,6 +63,8 @@ export const api = {
       : getJson(`/api/leaderboard?day=${abs}&scope=${scope}`),
   share: async (): Promise<ShareResponse> =>
     LOCAL ? { ok: true, commentUrl: null } : postJson('/api/share', {}),
+  join: async (): Promise<JoinResponse> =>
+    LOCAL ? { ok: true } : postJson('/api/join', {}),
   tutorialSeen: async (): Promise<void> => {
     if (!LOCAL) await postJson('/api/tutorial-seen', {});
   },

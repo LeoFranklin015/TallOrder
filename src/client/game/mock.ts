@@ -87,6 +87,7 @@ export const mock = {
     const dayNo = abs - LAUNCH + 1;
     return {
       type: 'init',
+      subreddit: 'tall_order_daily_dev',
       day: {
         kind: MAP_MODE ? 'map' : 'daily',
         author: MAP_MODE ? 'crumbcart' : null,

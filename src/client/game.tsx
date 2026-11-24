@@ -18,6 +18,7 @@ import {
   type EndData,
 } from './game/cards';
 import { Toast } from './game/ui';
+import { TruckIcon } from './game/TruckIcon';
 import { Builder } from './game/Builder';
 
 type Phase =
@@ -76,6 +77,7 @@ export const App = () => {
   const [warmupMsg, setWarmupMsg] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [shared, setShared] = useState(false);
+  const [joined, setJoined] = useState(false);
   const [pending, setPending] = useState<FinishInfo | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -225,6 +227,18 @@ export const App = () => {
     }
   };
 
+  const join = async () => {
+    try {
+      const r = await api.join();
+      if (r.ok) {
+        setJoined(true);
+        say('Joined. See you tomorrow.');
+      } else say(r.error);
+    } catch {
+      say("Couldn't join. Try again.");
+    }
+  };
+
   const goToday =
     day && !day.isToday && day.todayPostId
       ? () =>
@@ -251,11 +265,11 @@ export const App = () => {
           </div>
         ) : (
           <div className="text-center">
-            <div className="trot text-5xl" aria-hidden="true">
-              🫏
+            <div className="trot">
+              <TruckIcon size={72} />
             </div>
             <p className="mt-3 font-display text-lg font-medium">
-              Loading the cart...
+              Loading the truck...
             </p>
           </div>
         )}
@@ -352,6 +366,9 @@ export const App = () => {
           loggedIn={init.you.loggedIn}
           stack={null}
           shared={shared}
+          subreddit={init.subreddit}
+          joined={joined}
+          onJoin={() => void join()}
           onShare={() => void share()}
           onLeaderboard={() => setModal('lb')}
           onPractice={() => {
