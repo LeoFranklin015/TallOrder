@@ -235,9 +235,9 @@
   },
   {
     "id": "sat",
-    "title": "Mud Day",
-    "twist": "mud",
-    "steps": 28,
+    "title": "Long Haul",
+    "twist": "long",
+    "steps": 27,
     "items": {
       "cake": {
         "value": 2
@@ -259,12 +259,12 @@
       }
     },
     "map": [
-      "cake . M M . . goose",
-      ". . M . # . .",
-      ". # . . M . .",
+      "cake . . . . . goose",
+      ". . . . # . .",
+      ". # . . . . .",
       "~ B2 ~ ~ ~ B3 ~",
-      ". . M M M . .",
-      "pie . . . . M mayor",
+      ". . . . . . .",
+      "pie . . . . . mayor",
       "fish . . H . . hat"
     ],
     "rules": {
@@ -276,7 +276,7 @@
       "bestScore": 1205,
       "referenceRoute": "RRRUULUUUURDDLDDDLLLLLDRRR",
       "finalStack": ["hat", "mayor", "goose", "pie", "fish"],
-      "distinctOutcomes": 32,
+      "distinctOutcomes": 33,
       "uniqueBest": true,
       "outcomesWithin2": 5
     }
