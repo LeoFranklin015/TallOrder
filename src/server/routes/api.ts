@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { context, reddit } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import type {
   ArchiveResponse,
   ErrorResponse,
@@ -16,6 +16,7 @@ import {
   dailyBoard,
   dayNoFor,
   dayPayload,
+  keys,
   finishRun,
   launchAbs,
   leaderboard,
@@ -52,10 +53,11 @@ api.get('/init', async (c) => {
       readStats(board.key),
     ]);
     const run = userId ? await readRun(board.key, userId) : null;
-    const [streak, seen, rank] = await Promise.all([
+    const [streak, seen, rank, joined] = await Promise.all([
       userId ? readStreak(userId) : Promise.resolve(noStreak),
       userId ? tutorialSeen(userId) : Promise.resolve(false),
       run && username ? rankOf(board.key, username) : Promise.resolve(noRank),
+      userId ? redis.get(`joined:${userId}`) : Promise.resolve(undefined),
     ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -66,6 +68,7 @@ api.get('/init', async (c) => {
         loggedIn: !!userId,
         username: username ?? null,
         seenTutorial: seen,
+        joined: joined === '1',
         official: run
           ? {
               score: run.score,
@@ -171,8 +174,12 @@ api.post('/share', async (c) => {
         abs: board.abs,
       });
   try {
+    // Reddit's review rules want score comments as replies to the stickied comment.
+    const pinId = board.map
+      ? undefined
+      : await redis.hGet(keys.day(board.abs), 'pinId');
     const comment = await reddit.submitComment({
-      id: postId,
+      id: pinId && /^t1_/.test(pinId) ? `t1_${pinId.slice(3)}` : postId,
       text,
       runAs: 'USER',
     });
@@ -194,6 +201,7 @@ api.post('/join', async (c) => {
     return c.json<JoinResponse>({ ok: false, error: 'Log in to join.' });
   try {
     await reddit.subscribeToCurrentSubreddit();
+    await redis.set(`joined:${context.userId}`, '1');
     return c.json<JoinResponse>({ ok: true });
   } catch (e) {
     console.error('join failed', e);

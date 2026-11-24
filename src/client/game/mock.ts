@@ -118,6 +118,7 @@ export const mock = {
         loggedIn: params.get('anon') !== '1',
         username: 'biscuit_fan',
         seenTutorial: params.get('tut') !== '1',
+        joined: false,
         official,
         reveal: official
           ? {

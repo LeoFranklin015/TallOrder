@@ -1,13 +1,35 @@
 import './index.css';
 
 import { requestExpandedMode } from '@devvit/web/client';
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { InitResponse } from '../shared/api';
 import { api } from './game/api';
 import { MiniMap } from './game/MiniMap';
 import { TruckIcon } from './game/TruckIcon';
 import { fmt, Icon, Stars, useCountdown } from './game/ui';
+
+const Stat = (p: {
+  label: string;
+  value: ReactNode;
+  note: ReactNode;
+  gold?: boolean;
+  hot?: boolean;
+}) => (
+  <div
+    className={`rounded-2xl border-2 border-ink px-1 py-1 leading-tight ${p.gold ? 'bg-gold' : p.hot ? 'bg-[#ffe2c4]' : 'bg-cream'}`}
+  >
+    <span className="block text-[10px] font-extrabold uppercase tracking-wide text-ink-soft">
+      {p.label}
+    </span>
+    <span className="block font-display text-[22px] font-semibold">
+      {p.value}
+    </span>
+    <span className="flex justify-center text-[10.5px] font-bold text-ink-soft">
+      {p.note}
+    </span>
+  </div>
+);
 
 export const Splash = () => {
   const [d, setD] = useState<InitResponse | null>(null);
@@ -75,6 +97,51 @@ export const Splash = () => {
                 <span className="text-ink-soft">{d.day.twist.rule}</span>
               </p>
             </div>
+            <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
+              <Stat
+                label="Steps"
+                value={fmt(d.day.level.steps)}
+                note="to get home"
+              />
+              {isMap ? (
+                <Stat
+                  label="Crates"
+                  value={fmt(Object.keys(d.day.level.items).length)}
+                  note="on the map"
+                />
+              ) : (
+                <Stat
+                  label="Streak"
+                  hot={d.you.streak.current > 0}
+                  value={
+                    <span className="inline-flex items-center gap-1">
+                      <Icon.Flame size={18} />
+                      {d.you.streak.current}
+                    </span>
+                  }
+                  note={
+                    d.you.streak.current > 0
+                      ? `best ${d.you.streak.best}`
+                      : 'start today'
+                  }
+                />
+              )}
+              <Stat
+                label={played ? 'Your score' : 'Top score'}
+                gold
+                value={
+                  played
+                    ? fmt(played.score)
+                    : d.stats.bestScore !== null
+                      ? fmt(d.stats.bestScore)
+                      : '-'
+                }
+                note={played ? <Stars n={played.stars} size={12} /> : 'today'}
+              />
+            </div>
+            <p className="mt-1.5 text-[11.5px] font-bold text-ink-soft">
+              Score = crate points × 100 + spare steps × 5
+            </p>
             <p className="mt-2 text-[13px] font-bold text-ink-soft">
               {d.stats.players > 0 ? (
                 <>
@@ -116,15 +183,7 @@ export const Splash = () => {
           )}
         </button>
         <div className="mt-2 flex items-center justify-between text-[12px] font-extrabold text-ink-soft">
-          <span className="flex items-center gap-1">
-            {d && d.you.streak.current > 0 ? (
-              <>
-                <Icon.Flame size={14} /> Day {d.you.streak.current} streak
-              </>
-            ) : (
-              'New map every day'
-            )}
-          </span>
+          <span>New map every day</span>
           {d && !isMap && <span>Next in {countdown}</span>}
           {isMap && <span>Made in the map builder</span>}
         </div>
