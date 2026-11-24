@@ -300,7 +300,7 @@ export const finishRun = async (
       await reddit.setUserFlair({
         subredditName: context.subredditName,
         username,
-        text: `🫏 ${streak.current}-day streak`,
+        text: `🚚 ${streak.current}-day streak`,
       });
     } catch (e) {
       console.error('setUserFlair failed', e);

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import type { InitResponse } from '../shared/api';
 import { api } from './game/api';
 import { MiniMap } from './game/MiniMap';
+import { TruckIcon } from './game/TruckIcon';
 import { fmt, Icon, Stars, useCountdown } from './game/ui';
 
 export const Splash = () => {
@@ -52,8 +53,8 @@ export const Splash = () => {
           {d ? (
             <MiniMap level={d.day.level} />
           ) : (
-            <div className="trot text-5xl" aria-hidden="true">
-              🫏
+            <div className="trot">
+              <TruckIcon size={72} />
             </div>
           )}
         </div>
@@ -62,7 +63,7 @@ export const Splash = () => {
             <p className="font-display text-[20px] font-semibold leading-tight">
               {isMap
                 ? `${d.day.title} by u/${d.day.author ?? 'someone'}`
-                : 'Carry stuff home. Low bridges knock off what’s too tall.'}
+                : 'Drive crates home. Low bridges knock off the extra crates.'}
             </p>
             <div className="mt-2 flex items-start gap-2">
               <span className="shrink-0">{twistIcon}</span>

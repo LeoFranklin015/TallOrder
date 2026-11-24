@@ -6,6 +6,7 @@ import type {
   FinishRequest,
   FinishResponse,
   InitResponse,
+  JoinResponse,
   LeaderboardResponse,
   PublishMapResponse,
   ShareResponse,
@@ -58,6 +59,7 @@ api.get('/init', async (c) => {
     ]);
     return c.json<InitResponse>({
       type: 'init',
+      subreddit: context.subredditName ?? '',
       day,
       stats,
       you: {
@@ -183,6 +185,21 @@ api.post('/share', async (c) => {
     return c.json<ShareResponse>({
       ok: false,
       error: 'Couldn’t reach the market. Try again.',
+    });
+  }
+});
+
+api.post('/join', async (c) => {
+  if (!context.userId)
+    return c.json<JoinResponse>({ ok: false, error: 'Log in to join.' });
+  try {
+    await reddit.subscribeToCurrentSubreddit();
+    return c.json<JoinResponse>({ ok: true });
+  } catch (e) {
+    console.error('join failed', e);
+    return c.json<JoinResponse>({
+      ok: false,
+      error: 'Couldn’t join. Try again.',
     });
   }
 });

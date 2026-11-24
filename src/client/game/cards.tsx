@@ -139,6 +139,9 @@ export const EndCard = (p: {
   onPractice: () => void;
   onLogin: () => void;
   onBuild: () => void;
+  onJoin: () => void;
+  subreddit: string;
+  joined: boolean;
   shared: boolean;
 }) => {
   const isMap = p.day.kind === 'map';
@@ -257,6 +260,17 @@ export const EndCard = (p: {
             Practice
           </button>
         </div>
+        {p.loggedIn && p.subreddit && (
+          <button
+            className="btn btn-paper mt-2 h-10 w-full text-[15px]"
+            onClick={p.onJoin}
+            disabled={p.joined}
+          >
+            {p.joined
+              ? `Joined r/${p.subreddit}`
+              : `Join r/${p.subreddit} for tomorrow's map`}
+          </button>
+        )}
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
           <span className="flex items-center gap-1">
             {!isMap && streak.current > 0 && (
@@ -518,9 +532,7 @@ export const MenuModal = (p: {
       </div>
       <ul className="mt-2 space-y-1 text-[14px] font-semibold">
         <li>Drive onto crates to stack them. Newest goes on top.</li>
-        <li>
-          Bridges and branches knock off anything above their “fits” number.
-        </li>
+        <li>Bridges and branches knock off any crates above their max.</li>
         <li>
           Get home before the sun sets. You score what's still on your back.
         </li>

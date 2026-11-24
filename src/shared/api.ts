@@ -58,6 +58,7 @@ export type You = {
 
 export type InitResponse = {
   type: 'init';
+  subreddit: string;
   day: DayPayload;
   stats: Stats;
   you: You;
@@ -91,6 +92,8 @@ export type LeaderboardResponse = {
   top: LbRow[];
   you: LbRow | null;
 };
+
+export type JoinResponse = { ok: true } | { ok: false; error: string };
 
 export type ShareResponse =
   { ok: true; commentUrl: string | null } | { ok: false; error: string };
