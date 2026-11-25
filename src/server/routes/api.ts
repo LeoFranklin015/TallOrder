@@ -205,9 +205,13 @@ api.post('/join', async (c) => {
     return c.json<JoinResponse>({ ok: true });
   } catch (e) {
     console.error('join failed', e);
+    // Reddit only enables subscribing for users once it has approved the app.
+    const pending = String(e).includes('permission not granted');
     return c.json<JoinResponse>({
       ok: false,
-      error: 'Couldn’t join. Try again.',
+      error: pending
+        ? 'Joining from the game opens soon. Use the Join button on the subreddit for now.'
+        : 'Couldn’t join. Try again.',
     });
   }
 });
