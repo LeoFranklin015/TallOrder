@@ -436,7 +436,13 @@ export const GameScreen = (p: Props) => {
     sceneRef.current?.refit();
   }, [p.overlay]);
 
-  const wide = root.w >= 720 && root.w > root.h * 1.15;
+  // Side panel width is whatever the board leaves over once it fills the height.
+  const sideFor = (tipH: number) =>
+    root.w - (root.h - 60 - tipH) * boardAr - 22;
+  const slim = sideFor(0) < 250;
+  const side = sideFor(slim ? 58 : 0);
+  const wide = root.w >= 600 && side >= 150;
+  const sideW = Math.round(Math.min(300, Math.max(150, side)));
   const short = root.h < 560;
   const boardSize = (() => {
     if (!area.w || !area.h) return null;
@@ -510,11 +516,14 @@ export const GameScreen = (p: Props) => {
         style={
           wide
             ? {
-                gridTemplateColumns: 'minmax(0,1fr) 300px',
-                gridTemplateRows: 'auto auto minmax(0,1fr) auto',
-                gridTemplateAreas:
-                  '"board steps" "board tip" "board tower" "board controls"',
-                maxWidth: area.h ? area.h * boardAr + 300 + 22 : undefined,
+                gridTemplateColumns: `minmax(0,1fr) ${sideW}px`,
+                gridTemplateRows: slim
+                  ? 'auto auto minmax(0,1fr) auto'
+                  : 'auto auto minmax(0,1fr) auto',
+                gridTemplateAreas: slim
+                  ? '"tip tip" "board steps" "board tower" "board controls"'
+                  : '"board steps" "board tip" "board tower" "board controls"',
+                maxWidth: area.h ? area.h * boardAr + sideW + 22 : undefined,
                 paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
               }
             : {
@@ -531,7 +540,7 @@ export const GameScreen = (p: Props) => {
         >
           {wide ? (
             <div
-              className={`rounded-2xl border-2 border-ink bg-paper px-3 ${short ? 'py-1' : 'py-2'}`}
+              className={`rounded-2xl border-2 border-ink bg-paper px-3 ${short || slim ? 'py-1' : 'py-2'}`}
             >
               <div className="flex items-baseline justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wide text-ink-soft">
@@ -548,7 +557,7 @@ export const GameScreen = (p: Props) => {
                   <Icon.Moon size={28} />
                 )}
                 <span
-                  className={`font-display ${short ? 'text-[28px]' : 'text-[40px]'} font-semibold leading-none tabular-nums ${low ? 'text-berry pulse-warn' : ''}`}
+                  className={`font-display ${short || slim ? 'text-[30px]' : 'text-[40px]'} font-semibold leading-none tabular-nums ${low ? 'text-berry pulse-warn' : ''}`}
                 >
                   {s.daylight}
                 </span>
@@ -625,7 +634,7 @@ export const GameScreen = (p: Props) => {
         {/* tip row: never covers the board */}
         <div
           style={{ gridArea: 'tip' }}
-          className={`flex items-center justify-center ${wide ? (short ? 'min-h-[52px]' : 'min-h-[76px]') : p.caption ? 'h-[68px]' : 'h-11'}`}
+          className={`flex items-center justify-center ${wide && slim ? 'h-[52px]' : wide ? (short ? 'min-h-[52px]' : 'min-h-[76px]') : p.caption ? 'h-[68px]' : 'h-11'}`}
           aria-live="polite"
         >
           {p.caption && !hint ? (
@@ -703,7 +712,9 @@ export const GameScreen = (p: Props) => {
 
         <div
           style={{ gridArea: 'tower' }}
-          className={wide ? 'flex min-h-0 gap-2' : 'flex'}
+          className={
+            wide ? `flex min-h-0 gap-2 ${slim ? 'justify-center' : ''}` : 'flex'
+          }
         >
           <Tower
             row={!wide}
@@ -713,7 +724,7 @@ export const GameScreen = (p: Props) => {
             haul={haul}
             best={p.best ?? null}
           />
-          {wide && !short && <Legend />}
+          {wide && !short && !slim && <Legend />}
         </div>
 
         {/* controls */}
@@ -724,16 +735,18 @@ export const GameScreen = (p: Props) => {
               ? undefined
               : 'max(8px, env(safe-area-inset-bottom))',
           }}
-          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-1"
+          className={`grid items-center gap-2 pt-1 ${wide && slim ? 'grid-cols-2 justify-items-stretch' : 'grid-cols-[1fr_auto_1fr]'}`}
         >
           <button
-            className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-start px-3 text-[14px]"
+            className={`btn btn-paper flex h-10 items-center justify-center gap-1.5 px-3 text-[14px] ${wide && slim ? 'row-start-2 px-1' : 'justify-self-start'}`}
             onClick={undo}
             disabled={controlsOff || hist.length < 2}
           >
             <Icon.Undo size={18} /> Undo
           </button>
-          <div className="grid grid-cols-3 grid-rows-2 gap-1">
+          <div
+            className={`grid grid-cols-3 grid-rows-2 gap-1 ${wide && slim ? 'col-span-2 row-start-1 justify-self-center' : ''}`}
+          >
             {(['U', 'L', 'D', 'R'] as const).map((d) => (
               <button
                 key={d}
@@ -747,7 +760,7 @@ export const GameScreen = (p: Props) => {
             ))}
           </div>
           <button
-            className="btn btn-paper flex h-10 items-center justify-center gap-1.5 justify-self-end px-3 text-[14px]"
+            className={`btn btn-paper flex h-10 items-center justify-center gap-1.5 px-3 text-[14px] ${wide && slim ? 'row-start-2 px-1' : 'justify-self-end'}`}
             onClick={() => restart()}
             disabled={controlsOff || hist.length < 2}
           >
