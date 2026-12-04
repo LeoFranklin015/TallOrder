@@ -746,5 +746,749 @@
    "uniqueBest": true,
    "outcomesWithin2": 16
   }
+ },
+ {
+  "id": "mon12",
+  "title": "Bridge Day",
+  "twist": null,
+  "steps": 14,
+  "items": {
+   "mayor": {
+    "value": 5
+   },
+   "pie": {
+    "value": 2
+   },
+   "fish": {
+    "value": 1
+   },
+   "melon": {
+    "value": 3
+   }
+  },
+  "map": [
+   ". mayor . . . .",
+   ". . fish . . .",
+   ". . . . . .",
+   "~ B1 ~ B2 ~ ~",
+   ". . . . . .",
+   "pie melon . H . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 8,
+   "daylightLeft": 0,
+   "bestScore": 800,
+   "referenceRoute": "UUUUULLDDDDDRR",
+   "finalStack": [
+    "mayor",
+    "melon"
+   ],
+   "distinctOutcomes": 10,
+   "uniqueBest": true,
+   "outcomesWithin2": 3
+  }
+ },
+ {
+  "id": "tue12",
+  "title": "Three Bridges",
+  "twist": null,
+  "steps": 22,
+  "items": {
+   "jam": {
+    "value": 1
+   },
+   "bread": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   },
+   "melon": {
+    "value": 3
+   },
+   "cheese": {
+    "value": 2
+   },
+   "milk": {
+    "value": 1
+   }
+  },
+  "map": [
+   ". . . . mayor . .",
+   ". . . . . . .",
+   "melon . . . . cheese .",
+   "~ B1 ~ B2 ~ ~ B3",
+   ". . bread . . . .",
+   ". . . . . jam .",
+   ". . . H . . milk"
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 11,
+   "daylightLeft": 0,
+   "bestScore": 1100,
+   "referenceRoute": "UULRUUUURRDDRDDDDULDLL",
+   "finalStack": [
+    "bread",
+    "mayor",
+    "cheese",
+    "milk",
+    "jam"
+   ],
+   "distinctOutcomes": 50,
+   "uniqueBest": true,
+   "outcomesWithin2": 8
+  }
+ },
+ {
+  "id": "wed12",
+  "title": "Fragile Day",
+  "twist": "gooseOnTop",
+  "steps": 18,
+  "items": {
+   "melon": {
+    "value": 3
+   },
+   "goose": {
+    "value": 4
+   },
+   "plum": {
+    "value": 3
+   },
+   "pie": {
+    "value": 2
+   },
+   "hat": {
+    "value": 1
+   },
+   "jam": {
+    "value": 1
+   }
+  },
+  "map": [
+   ". . . . . . pie",
+   ". . . . jam goose .",
+   ". . . . . . .",
+   "~ B1 ~ ~ ~ B3 ~",
+   ". . hat . . . .",
+   ". . . . . . .",
+   ". melon plum . H . ."
+  ],
+  "rules": {
+   "gooseOnTop": true
+  },
+  "solution": {
+   "bestHaul": 10,
+   "daylightLeft": 0,
+   "bestScore": 1000,
+   "referenceRoute": "LLLURRURRUUUDDDDDL",
+   "finalStack": [
+    "plum",
+    "melon",
+    "goose"
+   ],
+   "distinctOutcomes": 25,
+   "uniqueBest": true,
+   "outcomesWithin2": 3
+  }
+ },
+ {
+  "id": "thu12",
+  "title": "Bird Day",
+  "twist": "birds",
+  "steps": 20,
+  "items": {
+   "boot": {
+    "value": 0
+   },
+   "melon": {
+    "value": 3
+   },
+   "bread": {
+    "value": 2
+   },
+   "cheese": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   }
+  },
+  "map": [
+   ". . . . . . .",
+   ". . K . . mayor .",
+   ". . . # . melon .",
+   "~ ~ B3 ~ ~ ~ B1",
+   ". . . . . cheese .",
+   ". . . . . . .",
+   ". H . boot . bread ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 9,
+   "daylightLeft": 0,
+   "bestScore": 900,
+   "referenceRoute": "UURUUURRRRDDDLDDLLLL",
+   "finalStack": [
+    "mayor",
+    "cheese",
+    "bread",
+    "boot"
+   ],
+   "distinctOutcomes": 20,
+   "uniqueBest": true,
+   "outcomesWithin2": 5
+  }
+ },
+ {
+  "id": "fri12",
+  "title": "Market Day",
+  "twist": "branches",
+  "steps": 26,
+  "items": {
+   "melon": {
+    "value": 3
+   },
+   "cake": {
+    "value": 2
+   },
+   "cheese": {
+    "value": 2
+   },
+   "pie": {
+    "value": 2
+   },
+   "plum": {
+    "value": 3
+   },
+   "drum": {
+    "value": 4
+   },
+   "milk": {
+    "value": 1
+   }
+  },
+  "map": [
+   ". . . . . . . .",
+   ". . . . . . cake drum",
+   ". . . . . . . cheese",
+   ". . . . . . . .",
+   "~ B2 ~ ~ B2 ~ ~ ~",
+   ". . . melon . . . .",
+   ". . . . milk T1 plum .",
+   ". . . H . . pie ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 12,
+   "daylightLeft": 0,
+   "bestScore": 1200,
+   "referenceRoute": "UURUUUUURRRDDDLLLDDRRDDLLL",
+   "finalStack": [
+    "melon",
+    "drum",
+    "plum",
+    "pie"
+   ],
+   "distinctOutcomes": 77,
+   "uniqueBest": true,
+   "outcomesWithin2": 12
+  }
+ },
+ {
+  "id": "sat12",
+  "title": "Long Haul",
+  "twist": "long",
+  "steps": 26,
+  "items": {
+   "melon": {
+    "value": 3
+   },
+   "egg": {
+    "value": 1
+   },
+   "hat": {
+    "value": 1
+   },
+   "cake": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   },
+   "cheese": {
+    "value": 2
+   }
+  },
+  "map": [
+   ". . . . mayor . .",
+   ". . melon . . . .",
+   ". . . hat . . egg",
+   "~ B2 ~ ~ ~ B3 ~",
+   ". . . . . . .",
+   ". . . . . . cheese",
+   "cake . . H . . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 12,
+   "daylightLeft": 2,
+   "bestScore": 1210,
+   "referenceRoute": "LLLUURUUURURRRDDDDRDDLLL",
+   "finalStack": [
+    "cake",
+    "melon",
+    "mayor",
+    "cheese"
+   ],
+   "distinctOutcomes": 53,
+   "uniqueBest": true,
+   "outcomesWithin2": 7
+  }
+ },
+ {
+  "id": "sun12",
+  "title": "Grand Haul",
+  "twist": "everything",
+  "steps": 30,
+  "items": {
+   "fish": {
+    "value": 1
+   },
+   "boot": {
+    "value": 0
+   },
+   "mayor": {
+    "value": 5
+   },
+   "drum": {
+    "value": 4
+   },
+   "jam": {
+    "value": 1
+   },
+   "cake": {
+    "value": 2
+   },
+   "plum": {
+    "value": 3
+   },
+   "pie": {
+    "value": 2
+   }
+  },
+  "map": [
+   ". . plum . . . . .",
+   ". . . . . . . .",
+   "drum pie . . . . . .",
+   "K mayor . . . . jam .",
+   "~ ~ B3 ~ B2 ~ ~ ~",
+   ". . . . . boot . cake",
+   ". . . . . . . fish",
+   ". . . . H . . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 15,
+   "daylightLeft": 0,
+   "bestScore": 1500,
+   "referenceRoute": "UUUUUUULLDLLDRLDRRDDRRRRRDDLLL",
+   "finalStack": [
+    "plum",
+    "drum",
+    "mayor",
+    "boot",
+    "cake",
+    "fish"
+   ],
+   "distinctOutcomes": 194,
+   "uniqueBest": true,
+   "outcomesWithin2": 11
+  }
+ },
+ {
+  "id": "mon17",
+  "title": "Bridge Day",
+  "twist": null,
+  "steps": 18,
+  "items": {
+   "mayor": {
+    "value": 5
+   },
+   "fish": {
+    "value": 1
+   },
+   "pie": {
+    "value": 2
+   },
+   "melon": {
+    "value": 3
+   }
+  },
+  "map": [
+   ". melon . . . .",
+   ". . . pie . .",
+   "~ B2 ~ ~ ~ B1",
+   ". . fish . . .",
+   ". mayor . . . .",
+   ". . H . . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 10,
+   "daylightLeft": 0,
+   "bestScore": 1000,
+   "referenceRoute": "URURRUULLULLDDDDRD",
+   "finalStack": [
+    "pie",
+    "melon",
+    "mayor"
+   ],
+   "distinctOutcomes": 14,
+   "uniqueBest": true,
+   "outcomesWithin2": 4
+  }
+ },
+ {
+  "id": "tue17",
+  "title": "Three Bridges",
+  "twist": null,
+  "steps": 24,
+  "items": {
+   "cheese": {
+    "value": 2
+   },
+   "bread": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   },
+   "fish": {
+    "value": 1
+   },
+   "plum": {
+    "value": 3
+   },
+   "milk": {
+    "value": 1
+   }
+  },
+  "map": [
+   ". bread . . . . fish",
+   ". . . . plum . mayor",
+   ". . . . . . .",
+   "~ B3 ~ B2 ~ B1 ~",
+   ". . . . . . .",
+   ". . . . . . .",
+   ". cheese milk . H . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 13,
+   "daylightLeft": 2,
+   "bestScore": 1310,
+   "referenceRoute": "UURUUURLLULLLDDDDDDRRR",
+   "finalStack": [
+    "mayor",
+    "plum",
+    "bread",
+    "cheese",
+    "milk"
+   ],
+   "distinctOutcomes": 59,
+   "uniqueBest": true,
+   "outcomesWithin2": 7
+  }
+ },
+ {
+  "id": "wed17",
+  "title": "Fragile Day",
+  "twist": "gooseOnTop",
+  "steps": 22,
+  "items": {
+   "egg": {
+    "value": 1
+   },
+   "plum": {
+    "value": 3
+   },
+   "goose": {
+    "value": 4
+   },
+   "cheese": {
+    "value": 2
+   },
+   "melon": {
+    "value": 3
+   },
+   "fish": {
+    "value": 1
+   }
+  },
+  "map": [
+   "goose . egg . . . .",
+   ". . . . . . plum",
+   ". . . . . . .",
+   "B3 ~ ~ B2 ~ ~ ~",
+   ". fish . . cheese . .",
+   ". . . . . melon .",
+   ". H . . . . ."
+  ],
+  "rules": {
+   "gooseOnTop": true
+  },
+  "solution": {
+   "bestHaul": 9,
+   "daylightLeft": 0,
+   "bestScore": 900,
+   "referenceRoute": "URRRRULLUUULLULDDDDRDD",
+   "finalStack": [
+    "melon",
+    "cheese",
+    "goose"
+   ],
+   "distinctOutcomes": 31,
+   "uniqueBest": true,
+   "outcomesWithin2": 7
+  }
+ },
+ {
+  "id": "thu17",
+  "title": "Bird Day",
+  "twist": "birds",
+  "steps": 24,
+  "items": {
+   "boot": {
+    "value": 0
+   },
+   "plum": {
+    "value": 3
+   },
+   "pie": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   },
+   "bread": {
+    "value": 2
+   }
+  },
+  "map": [
+   ". . . . K mayor .",
+   "plum . boot . . . .",
+   ". . . . . . .",
+   "B3 ~ ~ ~ ~ ~ B1",
+   ". bread . . . . .",
+   ". . . . . . .",
+   ". . . . H . pie"
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 10,
+   "daylightLeft": 0,
+   "bestScore": 1000,
+   "referenceRoute": "UURRUUUULDLLLLLDDDRRRRDD",
+   "finalStack": [
+    "mayor",
+    "boot",
+    "plum",
+    "bread"
+   ],
+   "distinctOutcomes": 26,
+   "uniqueBest": true,
+   "outcomesWithin2": 4
+  }
+ },
+ {
+  "id": "fri17",
+  "title": "Market Day",
+  "twist": "branches",
+  "steps": 28,
+  "items": {
+   "bread": {
+    "value": 2
+   },
+   "chest": {
+    "value": 4
+   },
+   "jam": {
+    "value": 1
+   },
+   "plum": {
+    "value": 3
+   },
+   "pie": {
+    "value": 2
+   },
+   "cheese": {
+    "value": 2
+   },
+   "melon": {
+    "value": 3
+   }
+  },
+  "map": [
+   ". bread cheese . . . . plum",
+   ". . . . . jam . .",
+   ". . chest . . . . .",
+   "~ ~ ~ ~ B1 ~ ~ B3",
+   ". . . . . T1 . .",
+   "pie . . melon . T2 . .",
+   ". . . . . . . .",
+   ". . . . . H . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 10,
+   "daylightLeft": 2,
+   "bestScore": 1010,
+   "referenceRoute": "UULLURUULLURURRRRDDDDDDDLL",
+   "finalStack": [
+    "melon",
+    "chest",
+    "plum"
+   ],
+   "distinctOutcomes": 52,
+   "uniqueBest": true,
+   "outcomesWithin2": 11
+  }
+ },
+ {
+  "id": "sat17",
+  "title": "Long Haul",
+  "twist": "long",
+  "steps": 26,
+  "items": {
+   "cheese": {
+    "value": 2
+   },
+   "bread": {
+    "value": 2
+   },
+   "mayor": {
+    "value": 5
+   },
+   "apple": {
+    "value": 1
+   },
+   "melon": {
+    "value": 3
+   },
+   "fish": {
+    "value": 1
+   }
+  },
+  "map": [
+   ". . . . . . .",
+   ". . . . . . .",
+   ". cheese . melon apple . mayor",
+   "~ ~ B1 ~ ~ B3 ~",
+   ". . . . fish . .",
+   ". . . . . bread .",
+   ". H . . . . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 13,
+   "daylightLeft": 2,
+   "bestScore": 1310,
+   "referenceRoute": "UURUULRRURRRDLDDDULDDLLL",
+   "finalStack": [
+    "cheese",
+    "melon",
+    "mayor",
+    "bread",
+    "fish"
+   ],
+   "distinctOutcomes": 60,
+   "uniqueBest": true,
+   "outcomesWithin2": 7
+  }
+ },
+ {
+  "id": "sun17",
+  "title": "Grand Haul",
+  "twist": "everything",
+  "steps": 30,
+  "items": {
+   "pie": {
+    "value": 2
+   },
+   "hat": {
+    "value": 1
+   },
+   "bread": {
+    "value": 2
+   },
+   "boot": {
+    "value": 0
+   },
+   "mayor": {
+    "value": 5
+   },
+   "plum": {
+    "value": 3
+   },
+   "jam": {
+    "value": 1
+   },
+   "drum": {
+    "value": 4
+   }
+  },
+  "map": [
+   ". . . pie . hat . .",
+   ". . . boot . M . .",
+   ". . drum M . # plum .",
+   "~ B1 ~ ~ ~ ~ ~ B3",
+   "jam . . . mayor # . .",
+   ". . . . bread . K .",
+   ". . . . . . . .",
+   ". . . H . . . ."
+  ],
+  "rules": {
+   "gooseOnTop": false
+  },
+  "solution": {
+   "bestHaul": 14,
+   "daylightLeft": 1,
+   "bestScore": 1405,
+   "referenceRoute": "UUULLUURURRRRDRDDDDLLULUDDDL",
+   "finalStack": [
+    "drum",
+    "boot",
+    "plum",
+    "bread",
+    "mayor"
+   ],
+   "distinctOutcomes": 130,
+   "uniqueBest": true,
+   "outcomesWithin2": 10
+  }
  }
 ]
