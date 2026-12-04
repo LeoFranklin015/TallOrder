@@ -1,5 +1,5 @@
 // tools/generate.ts: builds daily maps that pass the same quality gate as tools/validate.ts.
-// npx tsx tools/generate.ts <weeks> <seed> <out.json>
+// npx tsx tools/generate.ts <weeks> <seed> <out.json> [first week number]
 import { writeFileSync } from 'fs';
 import { Level, type Dir, DIRS, type LevelSpec } from '../src/shared/engine';
 import { solve, TooComplex, type Solution } from '../src/shared/solver';
@@ -79,6 +79,8 @@ function quality(spec: LevelSpec, best: Solution, total: number): Record<string,
   const lv = new Level(spec);
   if (best.haul >= total || best.haul < total * 0.55 || best.daylight > 2) return null;
   if (best.route.length < spec.steps - 2) return null;
+  if (revisits(lv, best.route) > 4) return null;
+  if (Object.entries(spec.items).some(([id, it]) => it.value === 0 && !best.stack.includes(id))) return null;
   let outs; try { outs = [...outcomes(lv, 1_500_000).values()]; } catch (e) { if (e instanceof TooBig) return null; throw e; }
   const exact = outs.filter((o) => o.haul === best.haul && o.daylight === best.daylight).length;
   const near = outs.filter((o) => o.haul >= best.haul - 2).length;
@@ -100,26 +102,59 @@ function quality(spec: LevelSpec, best: Solution, total: number): Record<string,
   return { distinctOutcomes: outs.length, uniqueBest: true, outcomesWithin2: near };
 }
 
+const revisits = (lv: Level, route: string): number => {
+  let x = lv.home[0], y = lv.home[1]; const seen = new Set([`${x},${y}`]); let n = 0;
+  for (const d of route) { x += DIRS[d as Dir][0]; y += DIRS[d as Dir][1]; const k = `${x},${y}`; if (seen.has(k)) n++; seen.add(k); }
+  return n;
+};
+const setTile = (spec: LevelSpec, x: number, y: number, tok: string): LevelSpec => ({ ...spec, map: spec.map.map((r, yy) => (yy !== y ? r : r.split(' ').map((c, xx) => (xx === x ? tok : c)).join(' '))) });
+/** Drops every roadblock, branch and mud patch that doesn't change the best result, so nothing on the board is decoration. */
+function prune(spec: LevelSpec, best: Solution): LevelSpec {
+  let cur = spec;
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let y = 0; y < cur.map.length; y++) for (let x = 0; x < cur.map[y]!.split(' ').length; x++) {
+      const tok = cur.map[y]!.split(' ')[x]!;
+      if (tok !== '#' && tok !== 'M' && !/^T\d$/.test(tok)) continue;
+      const next = setTile(cur, x, y, '.');
+      if (same(trySolve(next), best)) { cur = next; changed = true; }
+    }
+  }
+  return cur;
+}
+/** Crates on both sides of the river, so the whole board is in play. */
+const balanced = (spec: LevelSpec): boolean => {
+  const river = spec.map.findIndex((r) => r.includes('~'));
+  let up = 0, down = 0;
+  spec.map.forEach((r, y) => r.split(' ').forEach((c) => { if (spec.items[c]) { if (y < river) up++; else down++; } }));
+  return up >= 2 && down >= 2;
+};
+
 function make(t: Theme, n: number): Record<string, unknown> {
   for (let attempt = 0; ; attempt++) {
     const l = layout(t); if (!l) continue;
     const total = Object.values(l.items).reduce((a, i) => a + i.value, 0);
     const base: LevelSpec = { id: `${t.id}${n}`, title: t.title, twist: t.twist, steps: 0, items: l.items, map: l.map.map((r) => r.join(' ')), rules: { gooseOnTop: !!t.fragile } };
-    for (let steps = t.minSteps ?? t.W + t.H - 2; steps <= t.W * t.H; steps++) {
-      const spec = { ...base, steps }; const best = trySolve(spec);
-      if (best === 'big') break; if (!best) continue;
-      if (best.haul >= total) break;
+    if (!balanced(base)) continue;
+    const maxSteps = 2 * (t.W + t.H) + (t.minSteps ? 2 : 0);
+    for (let steps = t.minSteps ?? t.W + t.H - 2; steps <= maxSteps; steps++) {
+      const raw = { ...base, steps }; const first = trySolve(raw);
+      if (first === 'big') break; if (!first) continue;
+      if (first.haul >= total) break;
+      if (first.haul < total * 0.55 || first.daylight > 2 || first.route.length < steps - 2) continue;
+      const spec = prune(raw, first); const best = trySolve(spec);
+      if (!best || best === 'big') continue;
       const q = quality(spec, best, total);
       if (q) return { ...spec, solution: { bestHaul: best.haul, daylightLeft: best.daylight, bestScore: best.haul * 100 + best.daylight * 5, referenceRoute: best.route, finalStack: best.stack, ...q } };
     }
   }
 }
 
-const [weeks = '1', s = '1', out = 'out.json'] = process.argv.slice(2);
+const [weeks = '1', s = '1', out = 'out.json', first = '2'] = process.argv.slice(2);
 seed = Number(s);
 const res: Record<string, unknown>[] = [];
 for (let w = 0; w < Number(weeks); w++) for (const t of THEMES) {
-  const t0 = Date.now(); const m = make(t, w + 2); res.push(m);
+  const t0 = Date.now(); const m = make(t, w + Number(first)); res.push(m);
   console.log(`${String(m.id).padEnd(5)} steps ${m.steps} ${JSON.stringify(m.solution).slice(0, 60)} ${Date.now() - t0}ms`);
   writeFileSync(out, JSON.stringify(res, null, 1));
 }
