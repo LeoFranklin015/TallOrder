@@ -13,7 +13,14 @@ import type {
   Stats,
   Streak,
 } from '../../shared/api';
-import { itemName, type TwistInfo } from '../../shared/daily';
+import {
+  itemName,
+  RULE_INFO,
+  rulesOf,
+  type RuleKey,
+  type TwistInfo,
+} from '../../shared/daily';
+import { crateCss } from './crates';
 import { api } from './api';
 import { Avatar, fmt, Icon, Modal, Stars, useCountdown } from './ui';
 import { useThumb } from './thumbs';
@@ -41,6 +48,116 @@ export const TwistIcon = ({
   );
 };
 
+const Swatch = ({ k }: { k: 'crate' | 'bar' | 'steps' | RuleKey }) => {
+  const box =
+    'grid h-7 w-7 shrink-0 place-items-center rounded-md border-2 border-[#6b4a2b] font-display text-[13px] font-semibold';
+  if (k === 'crate')
+    return (
+      <span className={box} style={{ background: crateCss(3, false) }}>
+        3
+      </span>
+    );
+  if (k === 'fragile')
+    return (
+      <span
+        className={`${box} text-white`}
+        style={{ background: crateCss(3, true) }}
+      >
+        !
+      </span>
+    );
+  if (k === 'bar')
+    return (
+      <span
+        className="h-3 w-7 shrink-0 rounded-sm border-2 border-ink"
+        style={{
+          background:
+            'repeating-linear-gradient(135deg,#e25b52 0 5px,#fff 5px 10px)',
+        }}
+      />
+    );
+  if (k === 'steps')
+    return (
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-[12px] font-extrabold text-paper">
+        24
+      </span>
+    );
+  if (k === 'mud') return <Icon.Mud size={28} />;
+  return (
+    <span className="h-7 w-7 shrink-0">
+      <TwistIcon twist={{ name: '', rule: '', icon: 'bird' }} size={28} />
+    </span>
+  );
+};
+
+const CORE_RULES: [Parameters<typeof Swatch>[0]['k'], string][] = [
+  ['crate', 'Drive onto crates to load them. The newest goes on top.'],
+  ['bar', 'Bridges and branches knock off crates above their max.'],
+  ['steps', 'Get home before your steps run out. Spare steps score too.'],
+];
+
+const RuleRow = (p: {
+  k: Parameters<typeof Swatch>[0]['k'];
+  text: string;
+  fresh?: boolean;
+}) => (
+  <li className="flex items-center gap-2.5 text-left text-[13.5px] font-semibold leading-snug">
+    <span className="grid w-7 place-items-center">
+      <Swatch k={p.k} />
+    </span>
+    <span className="min-w-0 flex-1">{p.text}</span>
+    {p.fresh && (
+      <span className="rounded-full bg-sun px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-ink">
+        New
+      </span>
+    )}
+  </li>
+);
+
+/** The 3 core rules, then whichever extra rules apply. */
+export const RulesList = (p: {
+  extra: readonly RuleKey[];
+  extraLabel: string;
+  fresh?: ReadonlySet<RuleKey>;
+}) => (
+  <div className="rounded-2xl border-2 border-ink/20 bg-cream/70 px-3 py-2">
+    <p className="text-left text-[10.5px] font-extrabold uppercase tracking-wider text-ink-soft">
+      Every day
+    </p>
+    <ul className="mt-1 space-y-1.5">
+      {CORE_RULES.map(([k, t]) => (
+        <RuleRow key={k} k={k} text={t} />
+      ))}
+    </ul>
+    {p.extra.length > 0 && (
+      <>
+        <p className="mt-2 text-left text-[10.5px] font-extrabold uppercase tracking-wider text-ink-soft">
+          {p.extraLabel}
+        </p>
+        <ul className="mt-1 space-y-1.5">
+          {p.extra.map((k) => (
+            <RuleRow
+              key={k}
+              k={k}
+              text={`${RULE_INFO[k].name}: ${RULE_INFO[k].rule}`}
+              fresh={p.fresh?.has(k) ?? false}
+            />
+          ))}
+        </ul>
+      </>
+    )}
+  </div>
+);
+
+const SEEN_RULE = (k: RuleKey) => `tallorder-rule-${k}`;
+const seenRule = (k: RuleKey) => {
+  try {
+    return localStorage.getItem(SEEN_RULE(k)) === '1';
+  } catch {
+    return true;
+  }
+};
+
 const BACKDROP =
   'absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 fade-in';
 
@@ -66,63 +183,82 @@ export const TwistCard = ({
   day: DayPayload;
   onGo: () => void;
   onToday: (() => void) | null;
-}) => (
-  <div
-    className={`${BACKDROP} bg-[rgba(252,239,214,0.55)] backdrop-blur-[6px]`}
-    role="dialog"
-    aria-modal="true"
-    aria-label={day.twist.name}
-  >
-    <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
-      <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
-        {day.kind === 'map'
-          ? `${day.title} · ${day.dateLabel}`
-          : `No. ${day.dayNo} · ${day.dateLabel}`}
-      </p>
-      {day.kind === 'map' ? (
-        <div className="mt-3 flex h-[104px] justify-center -rotate-2 drop-shadow-[0_3px_0_rgba(43,31,22,0.25)]">
-          <MiniMap level={day.level} />
-        </div>
-      ) : (
-        <div className="mx-auto mt-2 grid h-[104px] w-[104px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
-          <span className="bob">
-            <TwistIcon twist={day.twist} />
-          </span>
-        </div>
-      )}
-      <h2 className="mt-3 font-display text-[30px] font-semibold leading-tight">
-        {day.twist.name}
-      </h2>
-      <p className="mt-1 text-[16px] font-semibold text-ink-soft">
-        {day.twist.rule}
-      </p>
-      <p className="mt-3 text-[14px] font-semibold">
-        <b>{day.level.steps}</b> steps before sunset. Bring the most points
-        home.
-      </p>
-      {!day.isToday && (
-        <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[13px] font-extrabold">
-          This is an old map. It's practice only.
+}) => {
+  const extra = rulesOf(day.level);
+  const [fresh] = useState(() => new Set(extra.filter((k) => !seenRule(k))));
+  const go = () => {
+    try {
+      for (const k of extra) localStorage.setItem(SEEN_RULE(k), '1');
+    } catch {
+      // storage can be blocked; the NEW badge just shows again
+    }
+    onGo();
+  };
+  return (
+    <div
+      className={`${BACKDROP} bg-[rgba(252,239,214,0.55)] backdrop-blur-[6px]`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={day.twist.name}
+    >
+      <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
+        <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
+          {day.kind === 'map'
+            ? `${day.title} · ${day.dateLabel}`
+            : `No. ${day.dayNo} · ${day.dateLabel}`}
         </p>
-      )}
-      <button
-        className="btn btn-sun mt-4 h-14 w-full text-xl"
-        onClick={onGo}
-        autoFocus
-      >
-        Got it
-      </button>
-      {onToday && (
+        {day.kind === 'map' ? (
+          <div className="mt-3 flex h-[104px] justify-center -rotate-2 drop-shadow-[0_3px_0_rgba(43,31,22,0.25)]">
+            <MiniMap level={day.level} />
+          </div>
+        ) : (
+          <div className="mx-auto mt-2 grid h-[104px] w-[104px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
+            <span className="bob">
+              <TwistIcon twist={day.twist} />
+            </span>
+          </div>
+        )}
+        <h2 className="mt-3 font-display text-[30px] font-semibold leading-tight">
+          {day.twist.name}
+        </h2>
+        <p className="mt-1 text-[16px] font-semibold text-ink-soft">
+          {day.twist.rule}
+        </p>
+        <p className="mt-2 text-[14px] font-semibold">
+          <b>{day.level.steps}</b> steps to get home. Bring the most points
+          home.
+        </p>
+        <div className="mt-3">
+          <RulesList
+            extra={extra}
+            extraLabel={extra.length > 1 ? "Today's twists" : "Today's twist"}
+            fresh={fresh}
+          />
+        </div>
+        {!day.isToday && (
+          <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[13px] font-extrabold">
+            This is an old map. It's practice only.
+          </p>
+        )}
         <button
-          className="mt-3 text-sm font-extrabold underline"
-          onClick={onToday}
+          className="btn btn-sun mt-4 h-14 w-full text-xl"
+          onClick={go}
+          autoFocus
         >
-          Play today's map
+          Got it
         </button>
-      )}
+        {onToday && (
+          <button
+            className="mt-3 text-sm font-extrabold underline"
+            onClick={onToday}
+          >
+            Play today's map
+          </button>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export type EndData = {
   result: Result;
@@ -541,16 +677,18 @@ export const MenuModal = (p: {
           <Icon.Close />
         </button>
       </div>
-      <ul className="mt-2 space-y-1 text-[14px] font-semibold">
-        <li>Drive onto crates to stack them. Newest goes on top.</li>
-        <li>Bridges and branches knock off any crates above their max.</li>
-        <li>
-          Get home before the sun sets. You score what's still on your back.
-        </li>
-      </ul>
+      <div className="mt-2">
+        <RulesList
+          extra={['fragile', 'bird', 'mud']}
+          extraLabel="Some days add one twist"
+        />
+      </div>
+      <p className="mt-2 text-center text-[12.5px] font-semibold text-ink-soft">
+        Score = crate points × 100 + spare steps × 5
+      </p>
       <div className="mt-4 grid gap-2">
         <button className="btn btn-sun h-12" onClick={p.onHowTo}>
-          Watch how to play
+          Play the tutorial
         </button>
         <button
           className="btn btn-paper flex h-12 items-center justify-center gap-2"

@@ -19,12 +19,11 @@ import {
   mondayOf,
   postTitle,
   twistFor,
-  weekdayOf,
 } from '../../shared/daily';
-import week1 from '../../shared/levels/week1.json';
+import { rawLevelFor } from '../../shared/levels/schedule';
 import warmups from '../../shared/levels/warmups.json';
 
-type Raw = (typeof week1)[number] | (typeof warmups)[number];
+type Raw = ReturnType<typeof rawLevelFor> | (typeof warmups)[number];
 const spec = (r: Raw): LevelSpec => {
   const items: Record<string, { value: number }> = {};
   for (const [k, v] of Object.entries(r.items))
@@ -43,7 +42,7 @@ const spec = (r: Raw): LevelSpec => {
 const params = new URLSearchParams(location.search);
 const today = absDay(Date.now()) + Number(params.get('shift') ?? 0);
 const LAUNCH = mondayOf(today);
-const raw = (abs: number) => week1[weekdayOf(abs)] ?? week1[0]!;
+const raw = rawLevelFor;
 let official: (Result & { farmer: string }) | null = null;
 
 // `?map=1` previews a community-map post

@@ -1,6 +1,5 @@
 import type { LevelSpec } from '../shared/engine';
-import { mondayOf, weekdayOf } from '../shared/daily';
-import week1 from '../shared/levels/week1.json';
+import { rawLevelFor } from '../shared/levels/schedule';
 import warmupsJson from '../shared/levels/warmups.json';
 
 type RawLevel = {
@@ -48,19 +47,6 @@ const toEntry = (r: RawLevel): LevelEntry => ({
   },
 });
 
-const WEEKS: readonly (readonly LevelEntry[])[] = [week1].map((w: RawLevel[]) =>
-  w.map(toEntry)
-);
 export const WARMUPS: readonly LevelEntry[] = warmupsJson.map(toEntry);
 
-/** Content week 0 starts on Monday 2026-11-16. */
-const EPOCH_MONDAY = mondayOf(Math.floor(Date.UTC(2026, 10, 16) / 86_400_000));
-
-export const levelFor = (abs: number): LevelEntry => {
-  const n = WEEKS.length;
-  const w = Math.floor((mondayOf(abs) - EPOCH_MONDAY) / 7);
-  const week = WEEKS[((w % n) + n) % n] ?? WEEKS[0];
-  const entry = week?.[weekdayOf(abs)];
-  if (!entry) throw new Error(`no level for day ${abs}`);
-  return entry;
-};
+export const levelFor = (abs: number): LevelEntry => toEntry(rawLevelFor(abs));

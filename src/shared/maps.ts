@@ -112,14 +112,12 @@ export const draftSpec = (d: MapDraft, id = 'draft'): LevelSpec | string => {
     d.steps > LIMITS.maxSteps
   )
     return `Daylight must be ${LIMITS.minSteps}–${LIMITS.maxSteps}.`;
-  if (d.gooseOnTop && !items.goose)
-    return 'Fragile rule needs a red crate on the map.';
   return {
     id,
     title: cleanName(d.name) || 'Untitled',
     twist: null,
     steps: d.steps,
-    rules: { gooseOnTop: d.gooseOnTop },
+    rules: { gooseOnTop: 'goose' in items },
     items,
     map: rows.map((r) => r.join(' ')),
   };
@@ -147,7 +145,7 @@ export const checkDraft = (d: MapDraft, id = 'draft'): MapCheck => {
       ok: false,
       error: 'Nothing can be carried home. Add more steps?',
     };
-  let hazards = d.gooseOnTop ? 1 : 0;
+  let hazards = spec.rules.gooseOnTop ? 1 : 0;
   for (const row of lv.grid)
     for (const t of row)
       if (clearance(t) !== null || t === 'K' || t === 'M') hazards++;

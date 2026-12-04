@@ -46,7 +46,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     }
     const bird = lv.birdAt.get(`${nx},${ny}`);
     if (bird !== undefined && (s.birdsLeft >> bird) & 1 && s.stack.length > 0)
-      tips.push('A bird! Drive past it and it steals your top crate.');
+      tips.push('A bird! Drive onto it and it steals your top crate.');
     if (t === 'M') tips.push('Mud costs 2 steps.');
   }
   if (
@@ -54,7 +54,7 @@ const coachFor = (lv: Level, s: State, moves: number): string | null => {
     s.stack[s.stack.length - 1] === 'goose' &&
     s.itemsLeft !== 0
   )
-    tips.push('Fragile crate on top: you can’t stack anything on it.');
+    tips.push('Red crate on top: driving onto another crate breaks it.');
   const [hx, hy] = lv.home;
   const toHome = Math.abs(s.x - hx) + Math.abs(s.y - hy);
   if (s.stack.length > 0 && s.daylight - toHome <= 2)

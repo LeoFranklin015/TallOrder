@@ -48,7 +48,7 @@ export const TWISTS: readonly TwistInfo[] = [
   },
   {
     name: 'Fragile Day',
-    rule: 'The red crate is fragile. Nothing can go on top of it.',
+    rule: 'While the red crate is on top, other crates break instead of loading.',
     icon: 'goose',
   },
   { name: 'Bird Day', rule: 'Birds steal your top item.', icon: 'bird' },
@@ -62,8 +62,38 @@ export const TWISTS: readonly TwistInfo[] = [
     rule: 'Six crates, two bridges. Every step counts.',
     icon: 'bridges',
   },
-  { name: 'Grand Haul', rule: 'Everything at once.', icon: 'crown' },
+  {
+    name: 'Grand Haul',
+    rule: 'Birds and mud on one big board.',
+    icon: 'crown',
+  },
 ];
+
+export type RuleKey = 'fragile' | 'bird' | 'mud';
+export const RULE_INFO: Record<RuleKey, { name: string; rule: string }> = {
+  fragile: {
+    name: 'Fragile',
+    rule: 'While the red crate is on top, other crates break instead of loading.',
+  },
+  bird: {
+    name: 'Bird',
+    rule: 'Drive onto a bird and it steals your top crate.',
+  },
+  mud: { name: 'Mud', rule: 'A mud tile costs 2 steps.' },
+};
+
+/** The extra rules a board actually uses, on top of the 3 core rules. */
+export const rulesOf = (spec: {
+  rules: { gooseOnTop: boolean };
+  map: readonly string[];
+}): RuleKey[] => {
+  const tiles = new Set(spec.map.join(' ').split(/\s+/));
+  const out: RuleKey[] = [];
+  if (spec.rules.gooseOnTop) out.push('fragile');
+  if (tiles.has('K')) out.push('bird');
+  if (tiles.has('M')) out.push('mud');
+  return out;
+};
 
 export const twistFor = (abs: number): TwistInfo =>
   TWISTS[weekdayOf(abs)] ?? TWISTS[0]!;
@@ -135,6 +165,9 @@ const ITEM_VALUES: Record<string, number> = {
   fish: 1,
   apple: 1,
   boot: 0,
+  chest: 4,
+  drum: 4,
+  plum: 3,
 };
 export const itemName = (id: string): string =>
   id === 'goose' ? 'the fragile crate' : `the ${ITEM_VALUES[id] ?? 1} crate`;

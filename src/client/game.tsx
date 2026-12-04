@@ -24,7 +24,6 @@ import { Builder } from './game/Builder';
 type Phase =
   | { k: 'loading' }
   | { k: 'error'; msg: string }
-  | { k: 'howto' }
   | { k: 'warmup'; i: 0 | 1 }
   | { k: 'twist' }
   | { k: 'play' }
@@ -33,17 +32,9 @@ type Phase =
   | { k: 'build'; back: Phase };
 
 const TUT_KEY = 'tallorder-tutorial';
-const HOWTO_ROUTE = 'LURUUDDD';
-const HOWTO_CAPTIONS: [number, string][] = [
-  [0, 'Drive onto crates to pick them up.'],
-  [1, 'A 0 crate. It sits at the bottom of the stack.'],
-  [3, 'You carry 1 crate. The bridge takes max 1 crate, so you fit.'],
-  [5, 'The 5 crate went on top. Now you carry 2 crates: too many!'],
-  [6, 'Bonk! The top one fell off. You only score what gets home.'],
-];
 const WARMUP_CAPTION = [
-  'Grab both, come home.',
-  'Bring the gold 5 crate home. Careful under the bridge.',
+  'Drive onto both crates to load them, then drive back home.',
+  'The bridge takes max 1 crate. Bring the gold 5 home.',
 ];
 
 const Caption = ({ text, sub }: { text: string; sub?: string }) => (
@@ -73,7 +64,6 @@ export const App = () => {
   } | null>(null);
   const [modal, setModal] = useState<'menu' | 'lb' | 'archive' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [caption, setCaption] = useState<string | null>(null);
   const [warmupMsg, setWarmupMsg] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [shared, setShared] = useState(false);
@@ -108,7 +98,7 @@ export const App = () => {
     }
     setEnd(null);
     const seen = r.you.seenTutorial || localStorage.getItem(TUT_KEY) === '1';
-    setPhase(seen || abs ? { k: 'twist' } : { k: 'howto' });
+    setPhase(seen || abs ? { k: 'twist' } : { k: 'warmup', i: 0 });
   }, []);
   const fail = useCallback(
     () =>
@@ -177,13 +167,17 @@ export const App = () => {
   );
 
   const onFinish = (f: FinishInfo) => {
-    if (!day || phase.k === 'howto') return;
+    if (!day) return;
     if (phase.k === 'warmup' && init) {
       const spec = init.warmups[phase.i];
       if (!spec) return;
       const haul = haulOf(new Level(spec), f.state.stack);
       if (phase.i === 1 && !f.state.stack.includes('mayor')) {
-        setWarmupMsg('Try grabbing the 5 crate first.');
+        setWarmupMsg(
+          f.state.stack.length
+            ? 'The bridge knocked the 5 off. Tap Restart and load only the 5.'
+            : 'Bring the gold 5 home. Tap Restart to try again.'
+        );
         return;
       }
       setWarmupMsg(haul > 0 ? 'Nice hauling!' : 'Home!');
@@ -305,59 +299,25 @@ export const App = () => {
   let label: string | null = null;
   let captionEl = null;
   let cornerEl = null;
-  let tutorialDone = false;
-  let autoplay = null;
-  if (phase.k === 'howto' || phase.k === 'warmup') {
-    const i = phase.k === 'howto' ? 1 : phase.i;
+  if (phase.k === 'warmup') {
+    const i = phase.i;
     spec = init.warmups[i] ?? day.level;
-    title = phase.k === 'howto' ? 'How to play' : `Warm-up ${i + 1}/2`;
-    label = phase.k === 'howto' ? null : `WARM-UP ${i + 1}/2`;
-    if (phase.k === 'howto') {
-      autoplay = {
-        route: HOWTO_ROUTE,
-        stepMs: 1100,
-        pauseAt: { 1: 900, 3: 900, 5: 2200, 6: 1600 },
-        onStep: (n: number) => {
-          const c = [...HOWTO_CAPTIONS].reverse().find(([at]) => n >= at);
-          if (c) setCaption(c[1]);
-        },
-        onDone: () => setCaption('done'),
-      };
-      tutorialDone = caption === 'done';
-      if (!tutorialDone) {
-        captionEl = caption ? <Caption text={caption} /> : null;
-        cornerEl = (
-          <button
-            className="absolute bottom-3 right-3 z-20 rounded-full border-2 border-ink bg-paper px-4 py-1 text-sm font-extrabold"
-            onClick={() => setPhase({ k: 'warmup', i: 0 })}
-          >
-            Skip
-          </button>
-        );
-      }
-    } else {
-      captionEl = <Caption text={warmupMsg ?? WARMUP_CAPTION[i] ?? ''} />;
-    }
+    title = `Tutorial ${i + 1}/2`;
+    label = `TUTORIAL ${i + 1}/2`;
+    captionEl = <Caption text={warmupMsg ?? WARMUP_CAPTION[i] ?? ''} />;
+    cornerEl = (
+      <button
+        className="absolute bottom-3 right-3 z-20 rounded-full border-2 border-ink bg-paper px-4 py-1 text-sm font-extrabold"
+        onClick={finishTutorial}
+      >
+        Skip
+      </button>
+    );
   } else if (phase.k === 'practice') {
     label = day.isToday ? 'Practice' : 'Practice · old map';
   }
 
   const overlay = (() => {
-    if (tutorialDone)
-      return (
-        <Dialog label="Your turn">
-          <p className="font-display text-2xl font-semibold">Your turn.</p>
-          <p className="mt-1 text-[14px] font-semibold text-ink-soft">
-            Tip: grab the best crate first, so it sits at the bottom.
-          </p>
-          <button
-            className="btn btn-sun mt-3 h-12 w-full text-lg pulse-warn"
-            onClick={() => setPhase({ k: 'warmup', i: 0 })}
-          >
-            Let's try it
-          </button>
-        </Dialog>
-      );
     if (phase.k === 'twist')
       return (
         <TwistCard
@@ -428,11 +388,7 @@ export const App = () => {
         spec={spec}
         title={title}
         label={label}
-        best={
-          end && phase.k !== 'howto' && phase.k !== 'warmup'
-            ? end.reveal.bestHaul
-            : null
-        }
+        best={end && phase.k !== 'warmup' ? end.reveal.bestHaul : null}
         onFinish={onFinish}
         onBack={
           phase.k === 'practice' && end
@@ -442,7 +398,6 @@ export const App = () => {
               : null
         }
         onHelp={() => setModal('menu')}
-        autoplay={autoplay}
         locked={
           phase.k === 'twist' || phase.k === 'end' || !!practice || !!pending
         }
@@ -456,8 +411,8 @@ export const App = () => {
           onClose={() => setModal(null)}
           onHowTo={() => {
             setModal(null);
-            setCaption(null);
-            setPhase({ k: 'howto' });
+            setWarmupMsg(null);
+            setPhase({ k: 'warmup', i: 0 });
           }}
           onArchive={() => setModal('archive')}
           onLeaderboard={() => setModal('lb')}
