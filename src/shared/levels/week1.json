@@ -8,18 +8,18 @@
       "cake": {
         "value": 2
       },
-      "goose": {
-        "value": 3
-      },
       "mayor": {
         "value": 5
       },
       "fish": {
         "value": 1
+      },
+      "melon": {
+        "value": 3
       }
     },
     "map": [
-      "cake . goose . . mayor",
+      "cake . melon . . mayor",
       ". . . . . .",
       "~ B1 ~ ~ B3 ~",
       ". . . . . .",
@@ -34,7 +34,7 @@
       "daylightLeft": 2,
       "bestScore": 1110,
       "referenceRoute": "UURUUULRRRRRDLDDDLDLLL",
-      "finalStack": ["cake", "goose", "mayor", "fish"],
+      "finalStack": ["cake", "melon", "mayor", "fish"],
       "distinctOutcomes": 16,
       "uniqueBest": true,
       "outcomesWithin2": 3
@@ -49,9 +49,6 @@
       "mayor": {
         "value": 5
       },
-      "goose": {
-        "value": 3
-      },
       "cake": {
         "value": 2
       },
@@ -63,10 +60,13 @@
       },
       "hat": {
         "value": 1
+      },
+      "melon": {
+        "value": 3
       }
     },
     "map": [
-      "mayor . . # . . goose",
+      "mayor . . # . . melon",
       ". . . cake . . .",
       ". . . . . . .",
       "~ B1 ~ B2 ~ B3 ~",
@@ -145,9 +145,6 @@
       "mayor": {
         "value": 5
       },
-      "goose": {
-        "value": 3
-      },
       "cake": {
         "value": 2
       },
@@ -156,10 +153,13 @@
       },
       "boot": {
         "value": 0
+      },
+      "melon": {
+        "value": 3
       }
     },
     "map": [
-      "mayor . . . . . goose",
+      "mayor . . . . . melon",
       ". . . . . . .",
       ". . # . # . .",
       "~ B3 ~ ~ ~ B2 ~",
@@ -175,7 +175,7 @@
       "daylightLeft": 0,
       "bestScore": 1200,
       "referenceRoute": "URRRULUUUURLLLLLLRDDDDDLRRRD",
-      "finalStack": ["pie", "goose", "mayor", "cake"],
+      "finalStack": ["pie", "melon", "mayor", "cake"],
       "distinctOutcomes": 27,
       "uniqueBest": true,
       "outcomesWithin2": 3
@@ -242,9 +242,6 @@
       "cake": {
         "value": 2
       },
-      "goose": {
-        "value": 3
-      },
       "mayor": {
         "value": 5
       },
@@ -256,10 +253,13 @@
       },
       "fish": {
         "value": 1
+      },
+      "melon": {
+        "value": 3
       }
     },
     "map": [
-      "cake . . . . . goose",
+      "cake . . . . . melon",
       ". . . . # . .",
       ". # . . . . .",
       "~ B2 ~ ~ ~ B3 ~",
@@ -275,7 +275,7 @@
       "daylightLeft": 1,
       "bestScore": 1205,
       "referenceRoute": "RRRUULUUUURDDLDDDLLLLLDRRR",
-      "finalStack": ["hat", "mayor", "goose", "pie", "fish"],
+      "finalStack": ["hat", "mayor", "melon", "pie", "fish"],
       "distinctOutcomes": 33,
       "uniqueBest": true,
       "outcomesWithin2": 5
@@ -286,15 +286,12 @@
     "title": "Grand Haul",
     "twist": "everything",
     "rules": {
-      "gooseOnTop": true
+      "gooseOnTop": false
     },
-    "steps": 32,
+    "steps": 31,
     "items": {
       "mayor": {
         "value": 5
-      },
-      "goose": {
-        "value": 4
       },
       "pie": {
         "value": 3
@@ -313,6 +310,9 @@
       },
       "boot": {
         "value": 0
+      },
+      "chest": {
+        "value": 4
       }
     },
     "map": [
@@ -322,16 +322,16 @@
       "~ B3 ~ ~ ~ ~ B2 ~",
       ". . . K . . . .",
       "boot . # . . # . hat",
-      ". M . . T3 . goose .",
+      ". M . . T3 . chest .",
       "fish . # H # . . ."
     ],
     "solution": {
       "bestHaul": 13,
       "daylightLeft": 0,
       "bestScore": 1300,
-      "referenceRoute": "UUULLUUUULRRDRRDRRDDRDDLUULLDLDD",
-      "finalStack": ["mayor", "pie", "hat", "goose"],
-      "distinctOutcomes": 100,
+      "referenceRoute": "URRRUUUULLULLULLRDDDDDLDDURRRD",
+      "finalStack": ["chest", "pie", "mayor", "boot", "fish"],
+      "distinctOutcomes": 99,
       "uniqueBest": true,
       "outcomesWithin2": 7
     }

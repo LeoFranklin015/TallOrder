@@ -86,7 +86,7 @@ const place = (d: MapDraft, x: number, y: number, tool: string): MapDraft => {
       for (let i = 0; i < r.length; i++) if (r[i] === tool) r[i] = '.';
   row[x] = tool;
   const hasGoose = g.some((r) => r.includes('goose'));
-  return { ...d, map: rowsOf(g), gooseOnTop: d.gooseOnTop && hasGoose };
+  return { ...d, map: rowsOf(g), gooseOnTop: hasGoose };
 };
 
 const ItemThumb = ({ id, size }: { id: string; size: number }) => {
@@ -469,20 +469,9 @@ export const Builder = (p: { loggedIn: boolean; onClose: () => void }) => {
             </button>
           ))}
         </div>
-        <label
-          className={`flex items-center justify-center gap-2 py-1 text-[13px] font-bold ${items.has('goose') ? '' : 'opacity-40'}`}
-        >
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-[#ff9f1c]"
-            checked={draft.gooseOnTop}
-            disabled={!items.has('goose')}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, gooseOnTop: e.target.checked }))
-            }
-          />
-          Fragile rule: nothing can go on top of the red crate
-        </label>
+        <p className="py-1 text-center text-[13px] font-bold text-ink-soft">
+          The red crate is fragile: while it's on top, other crates break.
+        </p>
       </div>
 
       <div className="border-t-2 border-ink/15 px-3 pb-3 pt-2">

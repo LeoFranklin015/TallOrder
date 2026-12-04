@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { Level, replay, scoreOf } from '../src/shared/engine';
 import { solve } from '../src/shared/solver';
 
-const files = ['src/shared/levels/week1.json', 'src/shared/levels/warmups.json'];
+const files = ['src/shared/levels/week1.json', 'src/shared/levels/season1.json', 'src/shared/levels/warmups.json'];
 let fail = 0;
 for (const f of files) {
   for (const spec of JSON.parse(readFileSync(f, 'utf8'))) {

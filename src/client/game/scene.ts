@@ -553,8 +553,12 @@ export class VillageScene {
       g.add(coin);
       g.userData.coin = coin;
       if (lv.spec.rules.gooseOnTop && it.id !== 'goose') {
-        const tag = labelSprite('fragile!', 0.2, { bg: '#FFF6E5', font: 56 });
-        tag.position.set(0.25, itemTop + 0.44, 0);
+        const tag = labelSprite("can't load", 0.3, {
+          bg: '#E25B52',
+          fg: '#FFFFFF',
+          font: 56,
+        });
+        tag.position.set(0, itemTop + 0.5, 0);
         tag.visible = false;
         g.add(tag);
         this.honkTags.set(it.bit, tag);
@@ -1240,7 +1244,7 @@ export class VillageScene {
     const tileObj = it ? this.itemObjs.get(it.bit) : undefined;
     const goose = this.stackObjs[this.stackObjs.length - 1];
     sfx.bonk();
-    const bubble = labelSprite('FRAGILE!', 0.3, { bg: '#FFFFFF', font: 64 });
+    const bubble = labelSprite('BROKEN!', 0.3, { bg: '#FFFFFF', font: 64 });
     bubble.position.set(
       this.donkey.position.x + 0.3,
       this.stackTopY() + 0.35,
