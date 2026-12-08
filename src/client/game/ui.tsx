@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type IconProps = { size?: number; className?: string };
 const svg = (
@@ -290,6 +296,32 @@ export const Stars = ({
   </span>
 );
 
+/** Shrinks a card with CSS zoom so it fits its scroll box without scrolling. */
+export const useFit = (min = 0.72) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const fit = () => {
+      el.style.zoom = '';
+      const cs = getComputedStyle(box);
+      const avail =
+        box.clientHeight -
+        parseFloat(cs.paddingTop) -
+        parseFloat(cs.paddingBottom) -
+        2;
+      const z = Math.max(min, Math.min(1, avail / el.scrollHeight));
+      if (z < 0.995) el.style.zoom = String(z);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [min]);
+  return ref;
+};
+
 export const Modal = ({
   children,
   onClose,
@@ -298,22 +330,26 @@ export const Modal = ({
   children: ReactNode;
   onClose?: () => void;
   label: string;
-}) => (
-  <div
-    className="absolute inset-0 z-40 flex items-end sm:items-center justify-center bg-[rgba(59,47,42,0.35)] backdrop-blur-[3px] fade-in"
-    role="dialog"
-    aria-modal="true"
-    aria-label={label}
-    onClick={onClose}
-  >
+}) => {
+  const fit = useFit();
+  return (
     <div
-      className="max-h-full w-full max-w-[460px] overflow-y-auto overscroll-contain p-3 slide-up"
-      onClick={(e) => e.stopPropagation()}
+      className="no-scrollbar absolute inset-0 z-40 flex items-end sm:items-center justify-center bg-[rgba(59,47,42,0.35)] backdrop-blur-[3px] fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onClick={onClose}
     >
-      {children}
+      <div
+        ref={fit}
+        className="no-scrollbar max-h-full w-full max-w-[460px] overflow-y-auto overscroll-contain p-3 slide-up"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {children}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const Toast = ({ text }: { text: string | null }) =>
   text ? (

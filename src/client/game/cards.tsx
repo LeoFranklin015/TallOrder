@@ -22,7 +22,7 @@ import {
 } from '../../shared/daily';
 import { crateCss } from './crates';
 import { api } from './api';
-import { Avatar, fmt, Icon, Modal, Stars, useCountdown } from './ui';
+import { Avatar, fmt, Icon, Modal, Stars, useCountdown, useFit } from './ui';
 import { useThumb } from './thumbs';
 import { sfx } from './audio';
 import { MiniMap } from './MiniMap';
@@ -159,7 +159,7 @@ const seenRule = (k: RuleKey) => {
 };
 
 const BACKDROP =
-  'absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 [@media(max-height:760px)]:p-2 fade-in';
+  'no-scrollbar absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 [@media(max-height:760px)]:p-2 fade-in';
 
 export const Dialog = ({
   label,
@@ -167,13 +167,24 @@ export const Dialog = ({
 }: {
   label: string;
   children: ReactNode;
-}) => (
-  <div className={BACKDROP} role="dialog" aria-modal="true" aria-label={label}>
-    <div className="card m-auto w-full max-w-[400px] p-5 text-center pop-in">
-      {children}
+}) => {
+  const fit = useFit();
+  return (
+    <div
+      className={BACKDROP}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+    >
+      <div
+        ref={fit}
+        className="card m-auto w-full max-w-[400px] p-5 text-center pop-in"
+      >
+        {children}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const TwistCard = ({
   day,
@@ -186,6 +197,7 @@ export const TwistCard = ({
 }) => {
   const extra = rulesOf(day.level);
   const [fresh] = useState(() => new Set(extra.filter((k) => !seenRule(k))));
+  const fit = useFit();
   const go = () => {
     try {
       for (const k of extra) localStorage.setItem(SEEN_RULE(k), '1');
@@ -201,7 +213,10 @@ export const TwistCard = ({
       aria-modal="true"
       aria-label={day.twist.name}
     >
-      <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 [@media(max-height:760px)]:px-4 [@media(max-height:760px)]:pb-4 [@media(max-height:760px)]:pt-3 text-center pop-in">
+      <div
+        ref={fit}
+        className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 [@media(max-height:760px)]:px-4 [@media(max-height:760px)]:pb-4 [@media(max-height:760px)]:pt-3 text-center pop-in"
+      >
         <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
           {day.kind === 'map'
             ? `${day.title} · ${day.dateLabel}`
@@ -296,6 +311,7 @@ export const EndCard = (p: {
   const { result, reveal, stats, streak } = p.data;
   const countdown = useCountdown(p.day.nextAt);
   const farmer = useThumb('farmer', 160);
+  const fit = useFit();
   useEffect(() => {
     if (p.data.official) {
       [0, 1, 2]
@@ -311,7 +327,10 @@ export const EndCard = (p: {
       aria-modal="true"
       aria-label="Result"
     >
-      <div className="card paper-grain m-auto w-full max-w-[440px] px-5 pb-4 pt-4 pop-in">
+      <div
+        ref={fit}
+        className="card paper-grain m-auto w-full max-w-[440px] px-5 pb-4 pt-4 pop-in"
+      >
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[32px] font-semibold leading-none">
             Home!
