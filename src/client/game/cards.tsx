@@ -159,7 +159,7 @@ const seenRule = (k: RuleKey) => {
 };
 
 const BACKDROP =
-  'absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 fade-in';
+  'absolute inset-0 z-30 flex overflow-y-auto bg-[rgba(59,47,42,0.35)] p-4 [@media(max-height:760px)]:p-2 fade-in';
 
 export const Dialog = ({
   label,
@@ -201,34 +201,36 @@ export const TwistCard = ({
       aria-modal="true"
       aria-label={day.twist.name}
     >
-      <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 text-center pop-in">
+      <div className="card paper-grain m-auto w-full max-w-[360px] px-6 pb-6 pt-5 [@media(max-height:760px)]:px-4 [@media(max-height:760px)]:pb-4 [@media(max-height:760px)]:pt-3 text-center pop-in">
         <p className="text-[13px] font-extrabold uppercase tracking-wider text-ink-soft">
           {day.kind === 'map'
             ? `${day.title} · ${day.dateLabel}`
             : `No. ${day.dayNo} · ${day.dateLabel}`}
         </p>
         {day.kind === 'map' ? (
-          <div className="mt-3 flex h-[104px] justify-center -rotate-2 drop-shadow-[0_3px_0_rgba(43,31,22,0.25)]">
+          <div className="mt-3 flex h-[104px] [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:h-[72px] justify-center -rotate-2 drop-shadow-[0_3px_0_rgba(43,31,22,0.25)]">
             <MiniMap level={day.level} />
           </div>
         ) : (
-          <div className="mx-auto mt-2 grid h-[104px] w-[104px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
-            <span className="bob">
-              <TwistIcon twist={day.twist} />
+          <div className="mx-auto mt-2 grid h-[104px] w-[104px] [@media(max-height:760px)]:h-[68px] [@media(max-height:760px)]:w-[68px] place-items-center rounded-full border-[2.5px] border-ink bg-cream-2">
+            <span className="block [@media(max-height:760px)]:scale-[0.65]">
+              <span className="bob block">
+                <TwistIcon twist={day.twist} />
+              </span>
             </span>
           </div>
         )}
-        <h2 className="mt-3 font-display text-[30px] font-semibold leading-tight">
+        <h2 className="mt-3 font-display text-[30px] [@media(max-height:760px)]:mt-1 [@media(max-height:760px)]:text-[25px] font-semibold leading-tight">
           {day.twist.name}
         </h2>
-        <p className="mt-1 text-[16px] font-semibold text-ink-soft">
+        <p className="mt-1 text-[16px] [@media(max-height:760px)]:mt-0 [@media(max-height:760px)]:text-[14.5px] font-semibold leading-snug text-ink-soft">
           {day.twist.rule}
         </p>
-        <p className="mt-2 text-[14px] font-semibold">
+        <p className="mt-2 text-[14px] [@media(max-height:760px)]:mt-1 [@media(max-height:760px)]:text-[13px] font-semibold">
           <b>{day.level.steps}</b> steps to get home. Bring the most points
           home.
         </p>
-        <div className="mt-3">
+        <div className="mt-3 [@media(max-height:760px)]:mt-2">
           <RulesList
             extra={extra}
             extraLabel={extra.length > 1 ? "Today's twists" : "Today's twist"}
@@ -236,12 +238,12 @@ export const TwistCard = ({
           />
         </div>
         {!day.isToday && (
-          <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 text-[13px] font-extrabold">
+          <p className="mt-3 rounded-xl bg-cream-2 px-3 py-2 [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:py-1.5 text-[13px] font-extrabold">
             This is an old map. It's practice only.
           </p>
         )}
         <button
-          className="btn btn-sun mt-4 h-14 w-full text-xl"
+          className="btn btn-sun mt-4 h-14 w-full text-xl [@media(max-height:760px)]:mt-3 [@media(max-height:760px)]:h-12"
           onClick={go}
           autoFocus
         >
@@ -386,8 +388,8 @@ export const EndCard = (p: {
               stats.players > 1 &&
               (p.data.percentile >= 50 || stats.bestScore === null ? (
                 <p>
-                  You beat <b>{p.data.percentile}%</b> of{' '}
-                  {fmt(stats.players)} players{isMap ? '' : ' today'}.
+                  You beat <b>{p.data.percentile}%</b> of {fmt(stats.players)}{' '}
+                  players{isMap ? '' : ' today'}.
                 </p>
               ) : (
                 <p>
