@@ -49,6 +49,8 @@ export type You = {
   username: string | null;
   seenTutorial: boolean;
   joined: boolean;
+  /** False while Reddit has not approved subscribing from the app. */
+  canJoin: boolean;
   official: Result | null;
   reveal: Reveal | null;
   rank: number | null;
@@ -94,7 +96,8 @@ export type LeaderboardResponse = {
   you: LbRow | null;
 };
 
-export type JoinResponse = { ok: true } | { ok: false; error: string };
+export type JoinResponse =
+  { ok: true } | { ok: false; pending?: boolean; error: string };
 
 export type ShareResponse =
   { ok: true; commentUrl: string | null } | { ok: false; error: string };

@@ -69,6 +69,7 @@ export const App = () => {
   const [shared, setShared] = useState(false);
   const [joined, setJoined] = useState(false);
   const [peek, setPeek] = useState(false);
+  const [canJoin, setCanJoin] = useState(true);
   const [pending, setPending] = useState<FinishInfo | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -83,6 +84,7 @@ export const App = () => {
     setDay(r.day);
     setShared(false);
     setJoined(r.you.joined);
+    setCanJoin(r.you.canJoin);
     setPeek(false);
     setPractice(null);
     if (r.you.official && r.you.reveal) {
@@ -229,6 +231,23 @@ export const App = () => {
     }
   };
 
+  const join = async (e: MouseEvent) => {
+    if (!(await allowed(e)))
+      return say('Allow Tall Order to join for you first.');
+    try {
+      const r = await api.join();
+      if (r.ok) {
+        setJoined(true);
+        say('Joined. See you tomorrow.');
+      } else {
+        if (r.pending) setCanJoin(false);
+        say(r.error);
+      }
+    } catch {
+      say("Couldn't join. Try again.");
+    }
+  };
+
   const goToday =
     day && !day.isToday && day.todayPostId
       ? () =>
@@ -334,6 +353,8 @@ export const App = () => {
           shared={shared}
           subreddit={init.subreddit}
           joined={joined}
+          canJoin={canJoin}
+          onJoin={(e) => void join(e.nativeEvent)}
           onClose={() => setPeek(true)}
           onShare={(e) => void share(e.nativeEvent)}
           onLeaderboard={() => setModal('lb')}

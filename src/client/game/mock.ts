@@ -118,6 +118,7 @@ export const mock = {
         username: 'biscuit_fan',
         seenTutorial: params.get('tut') !== '1',
         joined: false,
+        canJoin: true,
         official,
         reveal: official
           ? {

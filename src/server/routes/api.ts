@@ -41,6 +41,32 @@ const parseAbs = (v: string | undefined): number | undefined => {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
 
+/** Set while Reddit has not approved the app, so subscribing as the user fails. */
+const JOIN_PENDING = 'config:joinPending';
+
+const PROMPT_TEXT =
+  '🚚 Finished the run? Reply here with your Tall Order result.';
+
+const isCommentId = (s: string | undefined): s is `t1_${string}` =>
+  !!s && /^t1_/.test(s);
+
+/** Score-only comments go under one stickied prompt comment per post. */
+const scoreParent = async (
+  hashKey: string,
+  postId: `t3_${string}`
+): Promise<`t1_${string}`> => {
+  const pinId = await redis.hGet(hashKey, 'pinId');
+  if (isCommentId(pinId)) return pinId;
+  const prompt = await reddit.submitComment({
+    id: postId,
+    text: PROMPT_TEXT,
+    runAs: 'APP',
+  });
+  await prompt.distinguish(true);
+  await redis.hSet(hashKey, { pinId: prompt.id });
+  return prompt.id;
+};
+
 const noStreak = { current: 0, best: 0 };
 const noRank = { rank: null, percentile: null };
 
@@ -53,11 +79,12 @@ api.get('/init', async (c) => {
       readStats(board.key),
     ]);
     const run = userId ? await readRun(board.key, userId) : null;
-    const [streak, seen, rank, joined] = await Promise.all([
+    const [streak, seen, rank, joined, joinPending] = await Promise.all([
       userId ? readStreak(userId) : Promise.resolve(noStreak),
       userId ? tutorialSeen(userId) : Promise.resolve(false),
       run && username ? rankOf(board.key, username) : Promise.resolve(noRank),
       userId ? redis.get(`joined:${userId}`) : Promise.resolve(undefined),
+      redis.get(JOIN_PENDING),
     ]);
     return c.json<InitResponse>({
       type: 'init',
@@ -69,6 +96,7 @@ api.get('/init', async (c) => {
         username: username ?? null,
         seenTutorial: seen,
         joined: joined === '1',
+        canJoin: joinPending !== '1',
         official: run
           ? {
               score: run.score,
@@ -174,12 +202,12 @@ api.post('/share', async (c) => {
         abs: board.abs,
       });
   try {
-    // Reddit's review rules want score comments as replies to the stickied comment.
-    const pinId = board.map
-      ? undefined
-      : await redis.hGet(keys.day(board.abs), 'pinId');
+    const parent = await scoreParent(
+      board.map ? keys.map(board.map.id) : keys.day(board.abs),
+      postId
+    );
     const comment = await reddit.submitComment({
-      id: pinId && /^t1_/.test(pinId) ? `t1_${pinId.slice(3)}` : postId,
+      id: parent,
       text,
       runAs: 'USER',
     });
@@ -202,15 +230,21 @@ api.post('/join', async (c) => {
   try {
     await reddit.subscribeToCurrentSubreddit();
     await redis.set(`joined:${context.userId}`, '1');
+    await redis.del(JOIN_PENDING);
     return c.json<JoinResponse>({ ok: true });
   } catch (e) {
     console.error('join failed', e);
     // Reddit only enables subscribing for users once it has approved the app.
     const pending = String(e).includes('permission not granted');
+    if (pending)
+      await redis.set(JOIN_PENDING, '1', {
+        expiration: new Date(Date.now() + 6 * 3_600_000),
+      });
     return c.json<JoinResponse>({
       ok: false,
+      pending,
       error: pending
-        ? 'Joining from the game opens soon. Use the Join button on the subreddit for now.'
+        ? `Reddit hasn't enabled joining from games yet. Tap Join on r/${context.subredditName ?? 'the subreddit'} instead.`
         : 'Couldn’t join. Try again.',
     });
   }

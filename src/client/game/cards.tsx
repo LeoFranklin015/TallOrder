@@ -284,8 +284,10 @@ export const EndCard = (p: {
   onLogin: () => void;
   onBuild: () => void;
   onClose: () => void;
+  onJoin: (e: ReactMouseEvent) => void;
   subreddit: string;
   joined: boolean;
+  canJoin: boolean;
   shared: boolean;
 }) => {
   const isMap = p.day.kind === 'map';
@@ -432,9 +434,18 @@ export const EndCard = (p: {
             Practice
           </button>
         </div>
-        {p.loggedIn && p.subreddit && !p.joined && (
+        {p.loggedIn && p.subreddit && (p.canJoin || p.joined) && (
+          <button
+            className="btn btn-paper mt-2 h-10 w-full truncate px-3 text-[15px]"
+            onClick={p.onJoin}
+            disabled={p.joined}
+          >
+            {p.joined ? `Joined r/${p.subreddit}` : `Join r/${p.subreddit}`}
+          </button>
+        )}
+        {p.loggedIn && p.subreddit && !p.canJoin && !p.joined && (
           <p className="mt-2 text-center text-[13px] font-bold text-ink-soft">
-            Join r/{p.subreddit} to get tomorrow's map in your feed.
+            Tap Join on r/{p.subreddit} to get tomorrow's map in your feed.
           </p>
         )}
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
