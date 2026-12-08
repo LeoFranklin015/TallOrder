@@ -82,7 +82,7 @@ export const App = () => {
   const apply = useCallback((r: InitResponse, abs?: number) => {
     setInit(r);
     setDay(r.day);
-    setShared(false);
+    setShared(r.you.shared);
     setJoined(r.you.joined);
     setCanJoin(r.you.canJoin);
     setPeek(false);

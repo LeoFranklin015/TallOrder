@@ -47,6 +47,9 @@ const JOIN_PENDING = 'config:joinPending';
 const PROMPT_TEXT =
   '🚚 Finished the run? Reply here with your Tall Order result.';
 
+const sharedKey = (board: string, userId: string) =>
+  `shared:${board}:${userId}`;
+
 const isCommentId = (s: string | undefined): s is `t1_${string}` =>
   !!s && /^t1_/.test(s);
 
@@ -79,13 +82,18 @@ api.get('/init', async (c) => {
       readStats(board.key),
     ]);
     const run = userId ? await readRun(board.key, userId) : null;
-    const [streak, seen, rank, joined, joinPending] = await Promise.all([
-      userId ? readStreak(userId) : Promise.resolve(noStreak),
-      userId ? tutorialSeen(userId) : Promise.resolve(false),
-      run && username ? rankOf(board.key, username) : Promise.resolve(noRank),
-      userId ? redis.get(`joined:${userId}`) : Promise.resolve(undefined),
-      redis.get(JOIN_PENDING),
-    ]);
+    const [streak, seen, rank, joined, joinPending, shared] = await Promise.all(
+      [
+        userId ? readStreak(userId) : Promise.resolve(noStreak),
+        userId ? tutorialSeen(userId) : Promise.resolve(false),
+        run && username ? rankOf(board.key, username) : Promise.resolve(noRank),
+        userId ? redis.get(`joined:${userId}`) : Promise.resolve(undefined),
+        redis.get(JOIN_PENDING),
+        userId
+          ? redis.get(sharedKey(board.key, userId))
+          : Promise.resolve(undefined),
+      ]
+    );
     return c.json<InitResponse>({
       type: 'init',
       subreddit: context.subredditName ?? '',
@@ -97,6 +105,7 @@ api.get('/init', async (c) => {
         seenTutorial: seen,
         joined: joined === '1',
         canJoin: joinPending !== '1',
+        shared: shared === '1',
         official: run
           ? {
               score: run.score,
@@ -182,6 +191,11 @@ api.post('/share', async (c) => {
       ok: false,
       error: 'Finish the run first.',
     });
+  if ((await redis.get(sharedKey(board.key, userId))) === '1')
+    return c.json<ShareResponse>({
+      ok: false,
+      error: 'You already posted this result.',
+    });
   const common = {
     stars: run.stars,
     haul: run.haul,
@@ -211,6 +225,7 @@ api.post('/share', async (c) => {
       text,
       runAs: 'USER',
     });
+    await redis.set(sharedKey(board.key, userId), '1');
     return c.json<ShareResponse>({
       ok: true,
       commentUrl: `https://www.reddit.com${comment.permalink}`,

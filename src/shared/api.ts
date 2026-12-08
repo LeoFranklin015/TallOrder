@@ -51,6 +51,8 @@ export type You = {
   joined: boolean;
   /** False while Reddit has not approved subscribing from the app. */
   canJoin: boolean;
+  /** Already posted a result comment for this board. */
+  shared: boolean;
   official: Result | null;
   reveal: Reveal | null;
   rank: number | null;

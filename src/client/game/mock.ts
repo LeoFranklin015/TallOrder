@@ -119,6 +119,7 @@ export const mock = {
         seenTutorial: params.get('tut') !== '1',
         joined: false,
         canJoin: true,
+        shared: false,
         official,
         reveal: official
           ? {
