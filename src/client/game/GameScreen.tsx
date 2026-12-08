@@ -156,7 +156,7 @@ const useSize = () => {
   return [ref, size] as const;
 };
 
-const Legend = () => (
+const Legend = ({ fragile }: { fragile: boolean }) => (
   <div className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-xl border-2 border-ink bg-paper/70 p-2 text-[12px] font-bold leading-snug text-ink-soft">
     <span className="text-[10px] font-extrabold uppercase tracking-wide">
       Crate points
@@ -171,12 +171,14 @@ const Legend = () => (
           {v}
         </span>
       ))}
-      <span
-        className="grid h-7 place-items-center rounded-md border-2 border-[#6b4a2b] text-[9px] font-extrabold text-white"
-        style={{ background: crateCss(3, true) }}
-      >
-        FRAGILE
-      </span>
+      {fragile && (
+        <span
+          className="grid h-7 place-items-center rounded-md border-2 border-[#6b4a2b] text-[9px] font-extrabold text-white"
+          style={{ background: crateCss(3, true) }}
+        >
+          FRAGILE
+        </span>
+      )}
     </div>
     <p className="mt-auto">
       <b className="text-ink">Score</b> = crate points × 100 + spare steps × 5.
@@ -724,7 +726,9 @@ export const GameScreen = (p: Props) => {
             haul={haul}
             best={p.best ?? null}
           />
-          {wide && !short && !slim && <Legend />}
+          {wide && !short && !slim && (
+            <Legend fragile={p.spec.rules.gooseOnTop} />
+          )}
         </div>
 
         {/* controls */}
