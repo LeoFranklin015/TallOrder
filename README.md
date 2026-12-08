@@ -4,8 +4,13 @@ A daily route-and-stacking puzzle for Reddit, built on Devvit Web.
 
 Every day the whole subreddit gets the same small farm map. Drive the truck around it, load crates and bring them home before the steps run out. The puzzle is choosing which crates to take, and in which order, so the right ones are still on the stack when you get home.
 
-- App: https://developers.reddit.com/apps/tall-order-daily
+**Play it**
+
+- Daily map: https://www.reddit.com/r/tall_order_daily_dev/comments/1yfinan/tall_order_15_tue_three_bridges/
+- Easy community map to start with: https://www.reddit.com/r/tall_order_daily_dev/comments/1yfu00x/community_map_two_bridges_by_ucomfortable_start993/
 - Test subreddit: https://www.reddit.com/r/tall_order_daily_dev
+- Browser preview, no Reddit account needed (made-up scores): https://tallorder-mu.vercel.app/
+- Code: https://github.com/LeoFranklin015/tallorder
 
 ## How to play
 
@@ -37,15 +42,17 @@ Move with the arrows around the truck, by swiping, or with the arrow keys. Undo 
 | Sat | Long Haul: six crates, two bridges | none |
 | Sun | Grand Haul: one big board | Bird and Mud |
 
-New players start with a 2-level tutorial they drive themselves. They can replay it from the menu at any time.
+New players start with a 2-level tutorial they drive themselves. They can skip it, and once skipped or finished it doesn't show again. It can be replayed from the menu at any time.
 
 ## Reddit features
 
 - **Daily post:** a scheduler posts, flairs and pins a new map every day at 00:00 UTC.
 - **Pinned recap:** each daily post gets a pinned comment with yesterday's top scores.
-- **Result comments:** after a run, "Post my result" adds the player's haul as a comment under the recap.
+- **Result comments:** after a run, "Post my result" posts the player's haul from their own account, as a reply under the pinned comment (the daily recap, or a stickied prompt on community maps). It's a separate tap, once per player per map, and never required to keep playing.
+- **Join:** a separate button on the result card subscribes the player to the subreddit, so tomorrow's map shows up in their feed.
 - **Streaks:** every day finished counts. Streaks of 2 days or more show as user flair, e.g. "🚚 3-day streak".
-- **Leaderboard:** each day has its own board with Snoovatars, scored and replayed on the server.
+- **Leaderboard:** each day and each community map has its own board with Snoovatars, plus a weekly board. Scores are replayed on the server.
+- **Logged out:** visitors can play the full map; their score just isn't saved.
 - **Make a map:** players build their own map in the game. The server solver checks that it can be solved, then publishes it as a new post.
 - **Archive:** past days can be played as practice.
 
