@@ -33,7 +33,7 @@ type Phase =
 
 const TUT_KEY = 'tallorder-tutorial';
 const WARMUP_CAPTION = [
-  'Drive onto both crates to load them, then drive back home.',
+  'Drive under the bridge, load the crate, then drive back home.',
   'The bridge takes max 1 crate. Bring the gold 5 home.',
 ];
 

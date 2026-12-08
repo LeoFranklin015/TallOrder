@@ -6,24 +6,27 @@
     "rules": {
       "gooseOnTop": false
     },
-    "steps": 8,
+    "steps": 5,
     "items": {
       "cake": {
-        "value": 2
-      },
-      "pie": {
-        "value": 2
+        "value": 3
       }
     },
-    "map": ["H . cake . pie"],
+    "map": [
+      ". cake .",
+      "~ B2 ~",
+      ". H ."
+    ],
     "solution": {
-      "bestHaul": 4,
-      "daylightLeft": 0,
-      "bestScore": 400,
-      "referenceRoute": "RRRRLLLL",
-      "finalStack": ["cake", "pie"],
-      "distinctOutcomes": 3,
-      "outcomesWithin2": 2,
+      "bestHaul": 3,
+      "daylightLeft": 1,
+      "bestScore": 305,
+      "referenceRoute": "UUDD",
+      "finalStack": [
+        "cake"
+      ],
+      "distinctOutcomes": 2,
+      "outcomesWithin2": 1,
       "uniqueBest": true
     }
   },
@@ -43,13 +46,20 @@
         "value": 0
       }
     },
-    "map": [". mayor .", "~ B1 ~", ". . .", "boot H ."],
+    "map": [
+      ". mayor .",
+      "~ B1 ~",
+      ". . .",
+      "boot H ."
+    ],
     "solution": {
       "bestHaul": 5,
       "daylightLeft": 2,
       "bestScore": 510,
       "referenceRoute": "UUUDDD",
-      "finalStack": ["mayor"],
+      "finalStack": [
+        "mayor"
+      ],
       "distinctOutcomes": 4,
       "outcomesWithin2": 2,
       "uniqueBest": true
