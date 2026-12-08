@@ -307,7 +307,7 @@ export const Modal = ({
     onClick={onClose}
   >
     <div
-      className="w-full max-w-[460px] p-3 slide-up"
+      className="max-h-full w-full max-w-[460px] overflow-y-auto overscroll-contain p-3 slide-up"
       onClick={(e) => e.stopPropagation()}
     >
       {children}

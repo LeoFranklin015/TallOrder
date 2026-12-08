@@ -714,18 +714,20 @@ export const MenuModal = (p: {
         <button className="btn btn-sun h-12" onClick={p.onHowTo}>
           Play the tutorial
         </button>
-        <button
-          className="btn btn-paper flex h-12 items-center justify-center gap-2"
-          onClick={p.onLeaderboard}
-        >
-          <Icon.Trophy /> Leaderboard
-        </button>
-        <button
-          className="btn btn-paper flex h-12 items-center justify-center gap-2"
-          onClick={p.onArchive}
-        >
-          <Icon.Calendar /> Archive
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            className="btn btn-paper flex h-12 items-center justify-center gap-2"
+            onClick={p.onLeaderboard}
+          >
+            <Icon.Trophy /> Leaderboard
+          </button>
+          <button
+            className="btn btn-paper flex h-12 items-center justify-center gap-2"
+            onClick={p.onArchive}
+          >
+            <Icon.Calendar /> Archive
+          </button>
+        </div>
         <button className="btn btn-leaf h-12" onClick={p.onBuild}>
           Make a map
         </button>
