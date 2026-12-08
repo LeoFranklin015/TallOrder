@@ -283,7 +283,7 @@ export const EndCard = (p: {
   onPractice: () => void;
   onLogin: () => void;
   onBuild: () => void;
-  onJoin: (e: ReactMouseEvent) => void;
+  onClose: () => void;
   subreddit: string;
   joined: boolean;
   shared: boolean;
@@ -312,7 +312,16 @@ export const EndCard = (p: {
           <h2 className="font-display text-[32px] font-semibold leading-none">
             Home!
           </h2>
-          <Stars n={result.stars} size={34} animate={p.data.official} />
+          <div className="flex items-center gap-1">
+            <Stars n={result.stars} size={34} animate={p.data.official} />
+            <button
+              className="grid h-9 w-9 place-items-center rounded-full hover:bg-cream-2"
+              onClick={p.onClose}
+              aria-label="Close"
+            >
+              <Icon.Close />
+            </button>
+          </div>
         </div>
         {(result.stars === 3 || result.crown) && (
           <p
@@ -371,12 +380,20 @@ export const EndCard = (p: {
         </div>
         {p.data.official || !p.loggedIn ? (
           <div className="mt-3 space-y-0.5 text-[14px] font-semibold">
-            {p.data.percentile !== null && stats.players > 1 && (
-              <p>
-                You beat <b>{p.data.percentile}%</b> of {fmt(stats.players)}{' '}
-                players{isMap ? '' : ' today'}.
-              </p>
-            )}
+            {p.data.percentile !== null &&
+              stats.players > 1 &&
+              (p.data.percentile >= 50 || stats.bestScore === null ? (
+                <p>
+                  You beat <b>{p.data.percentile}%</b> of{' '}
+                  {fmt(stats.players)} players{isMap ? '' : ' today'}.
+                </p>
+              ) : (
+                <p>
+                  Best{isMap ? '' : ' today'}: <b>{fmt(stats.bestScore)}</b>
+                  {stats.bestUser ? ` by u/${stats.bestUser}` : ''}.{' '}
+                  {isMap ? 'Practice and beat it?' : 'Try again tomorrow?'}
+                </p>
+              ))}
             {stats.topLost && (
               <p className="text-ink-soft">
                 Most dropped item{isMap ? '' : ' today'}:{' '}
@@ -415,14 +432,10 @@ export const EndCard = (p: {
             Practice
           </button>
         </div>
-        {p.loggedIn && p.subreddit && (
-          <button
-            className="btn btn-paper mt-2 h-10 w-full truncate px-3 text-[15px]"
-            onClick={p.onJoin}
-            disabled={p.joined}
-          >
-            {p.joined ? `Joined r/${p.subreddit}` : `Join r/${p.subreddit}`}
-          </button>
+        {p.loggedIn && p.subreddit && !p.joined && (
+          <p className="mt-2 text-center text-[13px] font-bold text-ink-soft">
+            Join r/{p.subreddit} to get tomorrow's map in your feed.
+          </p>
         )}
         <div className="mt-3 flex items-center justify-between text-[13px] font-extrabold text-ink-soft">
           <span>{starsHint(result.stars)}</span>

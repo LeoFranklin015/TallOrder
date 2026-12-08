@@ -68,6 +68,7 @@ export const App = () => {
   const [resetKey, setResetKey] = useState(0);
   const [shared, setShared] = useState(false);
   const [joined, setJoined] = useState(false);
+  const [peek, setPeek] = useState(false);
   const [pending, setPending] = useState<FinishInfo | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -82,6 +83,7 @@ export const App = () => {
     setDay(r.day);
     setShared(false);
     setJoined(r.you.joined);
+    setPeek(false);
     setPractice(null);
     if (r.you.official && r.you.reveal) {
       setEnd({
@@ -227,20 +229,6 @@ export const App = () => {
     }
   };
 
-  const join = async (e: MouseEvent) => {
-    if (!(await allowed(e)))
-      return say('Allow Tall Order to join for you first.');
-    try {
-      const r = await api.join();
-      if (r.ok) {
-        setJoined(true);
-        say('Joined. See you tomorrow.');
-      } else say(r.error);
-    } catch {
-      say("Couldn't join. Try again.");
-    }
-  };
-
   const goToday =
     day && !day.isToday && day.todayPostId
       ? () =>
@@ -316,6 +304,16 @@ export const App = () => {
   } else if (phase.k === 'practice') {
     label = day.isToday ? 'Practice' : 'Practice · old map';
   }
+  if (phase.k === 'end' && end && peek) {
+    cornerEl = (
+      <button
+        className="absolute bottom-3 right-3 z-20 rounded-full border-2 border-ink bg-paper px-4 py-1 text-sm font-extrabold"
+        onClick={() => setPeek(false)}
+      >
+        Show result
+      </button>
+    );
+  }
 
   const overlay = (() => {
     if (phase.k === 'twist')
@@ -326,7 +324,7 @@ export const App = () => {
           onToday={goToday}
         />
       );
-    if (phase.k === 'end' && end)
+    if (phase.k === 'end' && end && !peek)
       return (
         <EndCard
           day={day}
@@ -336,7 +334,7 @@ export const App = () => {
           shared={shared}
           subreddit={init.subreddit}
           joined={joined}
-          onJoin={(e) => void join(e.nativeEvent)}
+          onClose={() => setPeek(true)}
           onShare={(e) => void share(e.nativeEvent)}
           onLeaderboard={() => setModal('lb')}
           onPractice={() => {
