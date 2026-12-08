@@ -1,0 +1,5 @@
+{
+  "buildCommand": "npx vite build --mode preview",
+  "outputDirectory": "dist/client",
+  "rewrites": [{ "source": "/", "destination": "/game.html" }]
+}
